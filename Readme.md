@@ -4,7 +4,7 @@
 A lightweight, embeddable social feed widget that renders an X (Twitter) user's timeline as a clean, filterable grid. Deploy to Vercel, embed with a single URL.
 
 ```
-https://your-echo-grid.vercel.app/username
+https://echo-grid.prestige.pages.dev/username
 ```
 
 ---
