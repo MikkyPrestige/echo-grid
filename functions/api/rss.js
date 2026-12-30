@@ -1,25 +1,79 @@
-export async function onRequestGet({ request }) {
+export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
-  const feedUrl = url.searchParams.get("url");
+  const username = url.searchParams.get("username");
+  let feedUrl = url.searchParams.get("url");
 
   const baseHeaders = {
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": "*",
   };
 
+  // Build an RSSHub URL for username-based requests.
+  if (username) {
+    if (!/^[A-Za-z0-9_]{1,15}$/.test(username)) {
+      return new Response(JSON.stringify({ error: "Invalid username" }), {
+        status: 400,
+        headers: baseHeaders,
+      });
+    }
+
+    const rssHubBase = env.RSSHUB_BASE?.trim();
+
+    if (!rssHubBase) {
+      return new Response(
+        JSON.stringify({ error: "RSSHUB_BASE is not configured" }),
+        { status: 500, headers: baseHeaders },
+      );
+    }
+
+    try {
+      const base = new URL(rssHubBase);
+
+      if (
+        !["https:", "http:"].includes(base.protocol) ||
+        base.pathname !== "/" ||
+        base.search ||
+        base.hash ||
+        base.username ||
+        base.password
+      ) {
+        throw new Error("Invalid RSSHUB_BASE configuration");
+      }
+
+      feedUrl = new URL(
+        `/twitter/user/${encodeURIComponent(username)}`,
+        base.origin,
+      ).href;
+    } catch (error) {
+      console.error("Invalid RSSHUB_BASE:", error);
+
+      return new Response(
+        JSON.stringify({ error: "Invalid RSSHUB_BASE configuration" }),
+        { status: 500, headers: baseHeaders },
+      );
+    }
+  }
+
+  // Ensure a feed URL is available.
   if (!feedUrl) {
     return new Response(
-      JSON.stringify({ error: 'Missing "url" query parameter' }),
+      JSON.stringify({ error: 'Missing "url" or "username" query parameter' }),
       { status: 400, headers: baseHeaders },
     );
   }
 
   // Accept HTTP(S) RSS feeds only.
   let parsedFeedUrl;
+
   try {
     parsedFeedUrl = new URL(feedUrl);
-    if (!["http:", "https:"].includes(parsedFeedUrl.protocol)) {
-      throw new Error("Unsupported protocol");
+
+    if (
+      !["http:", "https:"].includes(parsedFeedUrl.protocol) ||
+      parsedFeedUrl.username ||
+      parsedFeedUrl.password
+    ) {
+      throw new Error("Unsupported or invalid feed URL");
     }
   } catch {
     return new Response(JSON.stringify({ error: "Invalid feed URL" }), {
@@ -28,6 +82,7 @@ export async function onRequestGet({ request }) {
     });
   }
 
+  // Fetch and parse the RSS feed.
   try {
     const response = await fetch(parsedFeedUrl.href, {
       headers: {
@@ -36,7 +91,9 @@ export async function onRequestGet({ request }) {
     });
 
     if (!response.ok) {
-      console.error(`RSS fetch failed for ${feedUrl}: HTTP ${response.status}`);
+      console.error(
+        `RSS fetch failed for ${parsedFeedUrl.href}: HTTP ${response.status}`,
+      );
 
       return new Response("[]", {
         status: 200,
@@ -56,7 +113,7 @@ export async function onRequestGet({ request }) {
       },
     });
   } catch (error) {
-    console.error(`RSS fetch error for ${feedUrl}:`, error);
+    console.error("RSS fetch error:", error);
 
     return new Response("[]", {
       status: 200,
@@ -65,6 +122,7 @@ export async function onRequestGet({ request }) {
   }
 }
 
+// RSS XML parsing.
 function parseRSS(xml) {
   const items = extractItems(xml);
   const channelImage = extractChannelImage(xml);
