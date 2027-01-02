@@ -1,5 +1,10 @@
 
-#app.builder-mode { height:auto; min-height:100vh; overflow:auto; }
+#app.builder-mode {
+  height: auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: visible;
+}
 #app.builder-mode #mode-tabs,#app.builder-mode #filter-bar,#app.builder-mode #tweet-list,#app.builder-mode #pagination,#app.builder-mode #loading-indicator,#app.builder-mode #error-message { display:none !important; }
 .builder { width:min(900px,100%); margin:0 auto; padding:28px 0 56px; }
 .builder-heading { margin:20px 0 28px; }
