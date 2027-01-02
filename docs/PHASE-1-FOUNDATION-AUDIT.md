@@ -374,3 +374,59 @@ Phase 1 may be marked complete when:
 - Known implementation gaps are recorded and assigned to the appropriate later phases.
 
 **Current result:** Source inspection and documentation audit are complete. Dashboard and production verification remain open. No application code has been modified.
+
+
+---
+
+## 12. Cloudflare Pages dashboard verification
+
+**Verification source:** Project settings copied by the repository owner from the Cloudflare Pages dashboard on 2 January 2027.
+
+The owner-confirmed dashboard values are:
+
+| Setting | Dashboard value | Result |
+|---|---|---|
+| Pages project name | `echo-grid` | Confirmed |
+| Connected Git repository | `MikkyPrestige/echo-grid` | Confirmed |
+| Production branch | `main` | Confirmed |
+| Automatic deployments | Enabled | Confirmed |
+| Build command | `exit 0` | Confirmed |
+| Build output directory | `public` | Confirmed |
+| Root directory | Blank (repository root) | Confirmed |
+| Build watch paths | `*` | Confirmed |
+| Build cache | Disabled | Confirmed |
+| Build system | Version 3 | Confirmed |
+| Deploy hooks | None defined | Confirmed |
+| Runtime variable | `RSSHUB_BASE` = `https://rss-hub-orcin-one.vercel.app` | Present in copied settings |
+| Pages Functions placement | Off | Confirmed |
+| Compatibility date | Blank | Confirmed |
+| Compatibility flags | Blank | Confirmed |
+| Fail open/closed | Fail open | Confirmed |
+| Preview access | Preview deployments public by default | Confirmed |
+
+### Interpretation
+
+The production branch, build command, output directory and repository-root layout match the README and the source-level audit. The Pages project is configured to deploy from `main` automatically.
+
+The configured upstream endpoint is on a `vercel.app` hostname. Echo Grid's frontend/API hosting is Cloudflare Pages, while its RSSHub dependency remains at a Vercel-hosted endpoint. The migration therefore removed Vercel from Echo Grid's own hosting path, but not from the complete feed-delivery chain.
+
+The variable is shown as `plain_text`. That is appropriate for a service base URL. Authentication tokens, if used by RSSHub, belong in the RSSHub deployment's secret configuration and must not be placed in the Echo Grid repository or exposed as a public frontend variable.
+
+The copied settings do not clearly identify whether the listed variable is scoped to Production only or is also configured for Preview deployments. The current Production value is recorded as present in the project settings shown; Preview behavior is still unverified.
+
+### Production checks still outstanding
+
+Attempts to open the production homepage, the invalid-username API validation URL and the configured RSSHub endpoint from the audit environment were blocked as inaccessible. These failures do not prove that any of the services are down.
+
+The following still require a normal browser/network test:
+
+- Current production deployment status and latest deployment timestamp.
+- Homepage and a known-good username route load successfully.
+- API returns expected data for a known-good username.
+- API returns HTTP 400 for an invalid username.
+- A known public custom RSS feed is fetched and parsed successfully.
+- Iframe embedding works.
+- Browser console and Network panel show no blocking runtime errors.
+
+**Dashboard verification result:** Complete based on the owner-provided settings.  
+**Production runtime verification result:** Pending.
