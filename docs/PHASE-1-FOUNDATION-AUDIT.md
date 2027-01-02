@@ -465,3 +465,20 @@ To complete the targeted API checks, open these URLs in the same browser where t
 For each API URL, record the HTTP status and whether the body is a JSON error object or an array with posts. A returned empty array is not sufficient evidence that the feed was successfully fetched, because the current backend also converts upstream failures to `[]` with HTTP 200.
 
 **Production smoke-check result:** Normal homepage access and typical app use are owner-confirmed. Targeted API and iframe checks remain open. Phase 1 is not yet marked complete.
+
+
+### 13.1 Owner-provided API responses
+
+**Verification date:** 2 January 2027  
+**Verification method:** Owner opened both production API URLs in a browser and pasted the response bodies.
+
+| Test | Returned body | Result |
+|---|---|---|
+| Valid username: `/api/rss?username=openai` | JSON array containing an OpenAI post with ID `2135455971493441626`, author `@OpenAI`, URL `https://x.com/OpenAI/status/2135455971493441626`, and a valid ISO timestamp | Pass — confirms the live Pages Function, configured RSSHUB_BASE, RSSHub upstream, parser and JSON response work together for this account. |
+| Invalid username: `/api/rss?username=invalid%21` | `{"error":"Invalid username"}` | Pass — confirms the expected input-validation response body. The owner did not provide the HTTP status from the browser, so HTTP 400 is not independently confirmed by this response text alone; the source code returns 400 for this validation branch. |
+
+### Parser issue observed in live response
+
+The returned `text` field contains the literal entity `&nbsp;` (for example, `research job&nbsp;involving inference`). The current `decodeEntities()` helper handles a small set of named entities but does not decode `&nbsp;` or general numeric/named entities. Record this for the feed-parser improvement phase. Do not modify the parser during the Phase 1 audit.
+
+**API runtime result:** Valid username feed retrieval passes. Invalid username rejection body passes; HTTP status was not supplied. Custom RSS and iframe checks remain outstanding.
