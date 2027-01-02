@@ -1274,7 +1274,7 @@ All of this should be achieved without sacrificing the simplicity, lightweight a
 ---
 
 **Document status:** Implementation blueprint
-**Current stage:** Phase 1 — Foundation and Existing-Code Audit. Repository inspection and Cloudflare Pages dashboard settings are verified. The owner confirms the production homepage opens and normal app usage works. The live username API returned a real OpenAI post and rejected an invalid username with the expected error body. The custom RSS endpoint returned BBC entries, but normalization failed (CDATA titles, empty text and incorrect X-specific metadata); this is recorded for Phase 5. Multiple-source UI behavior and iframe embedding remain unverified. Findings are recorded in `docs/PHASE-1-FOUNDATION-AUDIT.md`.
+**Current stage:** Phase 1 — Foundation and Existing-Code Audit — complete. Repository inspection, owner-provided Cloudflare Pages dashboard configuration, production homepage, username API, invalid-username response body, two-source My Feed/Community aggregation across pagination, and iframe rendering are recorded in `docs/PHASE-1-FOUNDATION-AUDIT.md`. The BBC custom RSS endpoint returns entries, but content normalization fails; this and the incomplete HTML entity decoding are recorded for the planned feed-parser phase. Phase 1 completion does not imply every application feature has been exhaustively tested.
 **Release status:** Not yet started
 **Source repository:** https://github.com/MikkyPrestige/echo-grid
 
