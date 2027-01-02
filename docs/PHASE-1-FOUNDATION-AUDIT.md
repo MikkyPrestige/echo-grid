@@ -430,3 +430,38 @@ The following still require a normal browser/network test:
 
 **Dashboard verification result:** Complete based on the owner-provided settings.  
 **Production runtime verification result:** Pending.
+
+
+---
+
+## 13. Owner-confirmed production smoke check
+
+**Verification date:** 2 January 2027  
+**Verification source:** Repository owner tested the live site in a normal browser and confirmed that it opens and works normally.
+
+| Check | Result | Evidence / limitation |
+|---|---|---|
+| Production homepage is reachable | Pass | Owner confirms `https://echo-grid.pages.dev/` opens normally in their browser. |
+| Normal application usage | Pass (owner-confirmed) | Owner reports that the app works normally in their browser. |
+| Known-good username API endpoint | Not independently verified | Audit environment cannot resolve or open the production hostname. |
+| Invalid-username API response (HTTP 400) | Not independently verified | Audit environment cannot reach the production API. |
+| Known public custom RSS feed | Not independently verified | Audit environment cannot reach the production API. |
+| External iframe embedding | Not independently verified | Requires a separate embedding page/browser check. |
+| Browser console and Network panel | Not independently verified | Cannot inspect the owner's browser session. |
+
+### Tooling limitation
+
+The production hostname and the API URLs were inaccessible from the current audit environment. Both the web viewer and a direct HTTPS request failed before an HTTP response was received because hostname resolution was unavailable. This is a limitation of the audit environment, not evidence of a production outage. The owner's successful browser check takes precedence for normal homepage reachability and ordinary app usage.
+
+### Remaining manual production checks
+
+To complete the targeted API checks, open these URLs in the same browser where the app works:
+
+1. `https://echo-grid.pages.dev/api/rss?username=openai` — should return JSON for the chosen public account if RSSHub currently supports it.
+2. `https://echo-grid.pages.dev/api/rss?username=invalid%21` — source code indicates this should return HTTP 400 with an invalid-username error.
+3. `https://echo-grid.pages.dev/api/rss?url=https%3A%2F%2Ffeeds.bbci.co.uk%2Fnews%2Fworld%2Frss.xml` — should return a JSON array if the upstream feed is reachable and parseable.
+4. Test embedding a known working username route in an iframe on another page.
+
+For each API URL, record the HTTP status and whether the body is a JSON error object or an array with posts. A returned empty array is not sufficient evidence that the feed was successfully fetched, because the current backend also converts upstream failures to `[]` with HTTP 200.
+
+**Production smoke-check result:** Normal homepage access and typical app use are owner-confirmed. Targeted API and iframe checks remain open. Phase 1 is not yet marked complete.
