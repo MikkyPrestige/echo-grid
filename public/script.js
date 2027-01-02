@@ -283,7 +283,7 @@
       const query = state.activeFilterText.trim().toLowerCase();
 
       tweets = tweets.filter((t) =>
-        (t.text || "").toLowerCase().includes(query),
+        ((t.text || "") + " " + (t.title || "")).toLowerCase().includes(query),
       );
     }
 
