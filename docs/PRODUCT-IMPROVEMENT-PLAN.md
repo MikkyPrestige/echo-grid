@@ -296,6 +296,18 @@ All existing functionality is documented and tested, and the current deployment 
 
 ---
 
+## LUKSO Grid mini-app compatibility requirement
+
+Echo Grid is both a standalone website and a feed viewer intended to run as an embedded mini app inside LUKSO Grid. This is a product requirement, not an optional later enhancement.
+
+All relevant implementation phases must consider:
+
+- **Standalone web:** normal document scrolling, responsive sizing, direct links and browser navigation.
+- **LUKSO Grid:** the host-controlled iframe/container dimensions, embedded viewport, touch interaction, scroll ownership and restricted clipboard permissions.
+- **Shared behavior:** feed configuration must survive URL transport through Grid's mini-app configuration; embedded rendering must not depend on top-level window access or opening a new tab.
+- **Embed contract:** the Grid IFRAME widget's `properties.src` must receive the raw canonical Echo Grid URL. The HTML `<iframe>` snippet is for websites that accept HTML embed markup; it must not be pasted as the value of an iframe `src` property.
+- **Validation:** test the exact raw URL in a LUKSO Grid IFRAME mini app, not only in a browser tab or generic HTML iframe.
+
 ## Phase 2 — Feed Builder and Generator
 
 **Priority: Critical**
