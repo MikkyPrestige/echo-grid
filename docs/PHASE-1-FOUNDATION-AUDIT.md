@@ -445,7 +445,7 @@ The following still require a normal browser/network test:
 | Normal application usage | Pass (owner-confirmed) | Owner reports that the app works normally in their browser. |
 | Known-good username API endpoint | Not independently verified | Audit environment cannot resolve or open the production hostname. |
 | Invalid-username API response (HTTP 400) | Not independently verified | Audit environment cannot reach the production API. |
-| Known public custom RSS feed | Not independently verified | Audit environment cannot reach the production API. |
+| Known public custom RSS feed | Response received; normalization failed | Owner-provided BBC response contains unstripped CDATA titles, empty text, encoded entities and incorrect X-specific metadata. See Section 13.2. |
 | External iframe embedding | Not independently verified | Requires a separate embedding page/browser check. |
 | Browser console and Network panel | Not independently verified | Cannot inspect the owner's browser session. |
 
@@ -464,7 +464,7 @@ To complete the targeted API checks, open these URLs in the same browser where t
 
 For each API URL, record the HTTP status and whether the body is a JSON error object or an array with posts. A returned empty array is not sufficient evidence that the feed was successfully fetched, because the current backend also converts upstream failures to `[]` with HTTP 200.
 
-**Production smoke-check result:** Normal homepage access and typical app use are owner-confirmed. Targeted API and iframe checks remain open. Phase 1 is not yet marked complete.
+**Production smoke-check result:** Homepage and normal app use are owner-confirmed. X username retrieval and invalid-username rejection body pass. Custom RSS fetch responds but its normalization fails. Multiple-source UI behavior and iframe embedding remain unverified. Phase 1 audit findings are documented; the known parser defect is assigned to Phase 5.
 
 
 ### 13.1 Owner-provided API responses
@@ -482,3 +482,30 @@ For each API URL, record the HTTP status and whether the body is a JSON error ob
 The returned `text` field contains the literal entity `&nbsp;` (for example, `research job&nbsp;involving inference`). The current `decodeEntities()` helper handles a small set of named entities but does not decode `&nbsp;` or general numeric/named entities. Record this for the feed-parser improvement phase. Do not modify the parser during the Phase 1 audit.
 
 **API runtime result:** Valid username feed retrieval passes. Invalid username rejection body passes; HTTP status was not supplied. Custom RSS and iframe checks remain outstanding.
+
+
+### 13.2 Owner-provided custom RSS response — parsing failure
+
+**Verification date:** 2 January 2027  
+**Feed tested:** BBC World News RSS — `https://feeds.bbci.co.uk/news/world/rss.xml`  
+**Verification method:** Owner opened the production `/api/rss?url=...` endpoint and pasted its JSON response.
+
+**Transport/integration result:** The production endpoint returned a non-empty JSON array containing BBC entries. This confirms that the custom URL path can reach the public feed and produce a response.
+
+**Functional parsing result: Fail.** The returned entries are not normalized correctly for display:
+
+| Observed output | Why it is a defect | Likely source-level cause |
+|---|---|---|
+| `title` contains literal `<![CDATA[...]]>` | The raw CDATA wrapper should not appear in a displayed title. | `extractTag()` returns inner XML without unwrapping CDATA. |
+| `text` is empty for the returned entries | Feed content is not being extracted for this feed. | The parser only reads `description`; this BBC feed appears to provide usable content through a different field such as `content:encoded`, or may omit the description. |
+| URLs and IDs contain `&amp;` and query parameters | XML entities remain encoded; IDs should not accidentally include query strings. | The extracted link is not entity-decoded before use, and the ID is derived from the final URL path segment without separating its query. |
+| `authorHandle` is `@news` | A generic RSS publisher path segment is being presented as an X-style account handle. | The parser derives a handle from a fixed URL path segment for every feed. |
+| `platform` is `x` | A BBC RSS entry is incorrectly classified as an X post. | The parser hardcodes `platform: "x"`. |
+| `avatarUrl` is the RSS channel image | The channel-level image is being used as an author avatar. | The normalized model does not distinguish a feed/source icon from an author avatar. |
+| `imageUrl` is null | No item image was extracted from the returned entries. | Current image extraction only looks for an HTML `<img>` element inside `description`. |
+
+These are directly observable response issues. The suspected parser causes are grounded in the current implementation but should be validated against the exact BBC XML before code changes.
+
+**Phase assignment:** Record the parser and normalization defects for **Phase 5 — RSS and Atom Compatibility**. Do not fix them as part of the Phase 1 audit or jump ahead of the agreed implementation order.
+
+**Custom RSS result:** Endpoint fetch/response succeeds; content normalization fails the acceptance check. This is a known existing defect, not a production outage.
