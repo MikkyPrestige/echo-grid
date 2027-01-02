@@ -12,6 +12,11 @@
     tweetsPerPage: 5,
     loading: false,
     usernameFeed: null,
+    sourceTypes: [],
+    layout: "list",
+    theme: "auto",
+    configError: "",
+    canonicalConfig: false,
   };
 
   // Local storage helpers
@@ -53,6 +58,8 @@
   function init() {
     parseConfig();
 
+    if (state.configError) { showError(state.configError); return; }
+
     if (state.feeds.length === 0) {
       if (window.EchoGridBuilder) {
         window.EchoGridBuilder.mount(document.querySelector("#builder-root"));
@@ -70,10 +77,16 @@
       dom.modeTabs.classList.remove("hidden");
     }
 
-    // Load tags from URL or localStorage
-    const urlFilter = new URLSearchParams(window.location.search).get("filter");
+    // Restore shareable filters before falling back to browser-local preferences.
+    const params = new URLSearchParams(window.location.search);
+    const urlFilter = params.get("filter");
+    const canonicalTags = params.getAll("tag");
+    state.activeFilterText = params.get("q") || "";
+    dom.filterInput.value = state.activeFilterText;
 
-    if (urlFilter) {
+    if (state.canonicalConfig) {
+      canonicalTags.forEach(tag => { const value = tag.trim().toLowerCase(); if (value) state.activeTags.add(value); });
+    } else if (urlFilter) {
       urlFilter.split(",").forEach((tag) => {
         const trimmed = tag.trim().toLowerCase();
         if (trimmed) state.activeTags.add(trimmed);
@@ -115,6 +128,37 @@
   function parseConfig() {
     const params = new URLSearchParams(window.location.search);
 
+    if (params.has("v") || params.has("source")) {
+      const version = params.get("v");
+      if (version !== "1") { state.configError = "This feed uses an unsupported configuration version."; return; }
+      const seen = new Set();
+      for (const raw of params.getAll("source")) {
+        const separator = raw.indexOf(":");
+        if (separator < 1) { state.configError = "A feed source is malformed."; return; }
+        const type = raw.slice(0, separator), value = raw.slice(separator + 1);
+        try {
+          let normalized;
+          if (type === "x") {
+            const username = value.replace(/^@/, "");
+            if (!/^[A-Za-z0-9_]{1,15}$/.test(username)) throw new Error();
+            normalized = username;
+          } else if (type === "rss") {
+            const feedUrl = new URL(value);
+            if (!["http:", "https:"].includes(feedUrl.protocol) || feedUrl.username || feedUrl.password) throw new Error();
+            feedUrl.hash = ""; normalized = feedUrl.href;
+          } else throw new Error();
+          const key = type + ":" + normalized;
+          if (!seen.has(key)) { seen.add(key); state.sourceTypes.push(type); state.feeds.push(normalized); }
+        } catch { state.configError = "A feed source is invalid. Check the URL or X username."; return; }
+      }
+      if (!state.feeds.length) { state.configError = "This configuration does not contain any feed sources."; return; }
+      state.canonicalConfig = true;
+      state.activeMode = state.feeds.length > 1 && params.get("mode") === "community" ? "community" : "my";
+      state.layout = ["grid", "list"].includes(params.get("layout")) ? params.get("layout") : "list";
+      state.theme = ["auto", "light", "dark"].includes(params.get("theme")) ? params.get("theme") : "auto";
+      return;
+    }
+
     const feed = params.get("feed");
     const feeds = params.get("feeds");
     const mode = params.get("mode");
@@ -132,6 +176,7 @@
 
       state.usernameFeed = username;
       state.feeds = [username];
+      state.sourceTypes = ["x"];
 
       return;
     }
@@ -142,8 +187,10 @@
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
+      state.sourceTypes = state.feeds.map(() => "rss");
     } else if (feed) {
       state.feeds = [feed.trim()];
+      state.sourceTypes = ["rss"];
     } else {
       state.feeds = [];
     }
@@ -164,8 +211,8 @@
     state.allTweets = [];
 
     const fetchPromises = state.feeds.map(async (feedUrl, idx) => {
-      const endpoint = state.usernameFeed
-        ? `/api/rss?username=${encodeURIComponent(state.usernameFeed)}`
+      const endpoint = state.sourceTypes[idx] === "x"
+        ? `/api/rss?username=${encodeURIComponent(feedUrl)}`
         : `/api/rss?url=${encodeURIComponent(feedUrl)}`;
 
       try {
@@ -566,40 +613,25 @@
 
   // Theme detection
   function applyTheme() {
-    const isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const isDark = state.theme === "dark" || (state.theme === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
 
     dom.app.classList.toggle("dark-mode", isDark);
     dom.app.classList.toggle("light-mode", !isDark);
   }
 
-  // URL sync
+  // URL sync — serialize the same canonical configuration used by the Builder.
   function updateURL() {
-    const params = new URLSearchParams();
-
-    // Preserve username routes.
-    // Only add feed parameters for custom RSS feeds.
-    if (!state.usernameFeed) {
-      if (state.feeds.length === 1) {
-        params.set("feed", state.feeds[0]);
-      } else if (state.feeds.length > 1) {
-        params.set("feeds", state.feeds.join(","));
-      }
-    }
-
-    if (state.feeds.length > 1 && state.activeMode === "community") {
-      params.set("mode", "multi");
-    }
-
-    if (state.activeTags.size > 0) {
-      params.set("filter", Array.from(state.activeTags).join(","));
-    }
-
-    const queryString = params.toString();
-
-    const newUrl =
-      window.location.pathname + (queryString ? `?${queryString}` : "");
-
-    window.history.replaceState(null, "", newUrl);
+    const url = new URL(window.location.href);
+    ["v", "source", "mode", "layout", "theme", "q", "tag", "feed", "feeds", "filter"].forEach(key => url.searchParams.delete(key));
+    url.pathname = "/";
+    url.searchParams.set("v", "1");
+    state.feeds.forEach((feed, index) => url.searchParams.append("source", state.sourceTypes[index] + ":" + feed));
+    if (state.feeds.length > 1 && state.activeMode === "community") url.searchParams.set("mode", "community");
+    url.searchParams.set("layout", state.layout);
+    url.searchParams.set("theme", state.theme);
+    if (state.activeFilterText.trim()) url.searchParams.set("q", state.activeFilterText.trim());
+    state.activeTags.forEach(tag => url.searchParams.append("tag", tag));
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
   }
 
   // Loading and error UI
