@@ -80,8 +80,8 @@
     // Restore shareable filters before falling back to browser-local preferences.
     const params = new URLSearchParams(window.location.search);
     const urlFilter = params.get("filter");
-    const canonicalTags = params.getAll("tag");
-    state.activeFilterText = params.get("q") || "";
+    const canonicalTags = state.canonicalTags || params.getAll("tag");
+    state.activeFilterText = state.canonicalQuery || params.get("q") || "";
     dom.filterInput.value = state.activeFilterText;
 
     if (state.canonicalConfig) {
@@ -128,14 +128,41 @@
   function parseConfig() {
     const params = new URLSearchParams(window.location.search);
 
-    if (params.has("v") || params.has("source")) {
-      const version = params.get("v");
+    // Grid managers and some embed editors can preserve HTML-escaped query keys.
+    // Treat repeated "amp;" prefixes as aliases of the original configuration keys.
+    const configValues = (key) => {
+      const direct = params.getAll(key);
+      if (direct.length) return direct;
+      return Array.from(params.entries())
+        .filter(([name]) => name.replace(/^(?:amp;)+/, "") === key)
+        .map(([, value]) => value);
+    };
+    const configValue = (key) => {
+      const values = configValues(key);
+      return values.length ? values[0] : null;
+    };
+
+    const canonicalSources = configValues("source");
+    const version = configValue("v");
+    if (version !== null || canonicalSources.length) {
       if (version !== "1") { state.configError = "This feed uses an unsupported configuration version."; return; }
+      if (!canonicalSources.length) {
+        state.configError = "No feed source was found. For LUKSO Grid, use the raw feed URL as the IFRAME widget's properties.src, not the HTML iframe snippet.";
+        return;
+      }
       const seen = new Set();
-      for (const raw of params.getAll("source")) {
+      for (const rawValue of canonicalSources) {
+        let raw = String(rawValue || "").trim();
+        // Recover one extra encoding layer if a host editor encoded the typed-source separator twice.
+        if (!raw.includes(":")) {
+          try { raw = decodeURIComponent(raw); } catch {}
+        }
         const separator = raw.indexOf(":");
-        if (separator < 1) { state.configError = "A feed source is malformed."; return; }
-        const type = raw.slice(0, separator), value = raw.slice(separator + 1);
+        if (separator < 1) {
+          state.configError = 'A feed source is malformed. Expected "x:username" or "rss:https://…".';
+          return;
+        }
+        const type = raw.slice(0, separator), value = raw.slice(separator + 1).trim();
         try {
           let normalized;
           if (type === "x") {
@@ -149,19 +176,26 @@
           } else throw new Error();
           const key = type + ":" + normalized;
           if (!seen.has(key)) { seen.add(key); state.sourceTypes.push(type); state.feeds.push(normalized); }
-        } catch { state.configError = "A feed source is invalid. Check the URL or X username."; return; }
+        } catch {
+          state.configError = type === "x"
+            ? "The X username in this feed URL is invalid."
+            : "The RSS source URL is invalid. Use a public HTTP(S) feed URL without embedded credentials.";
+          return;
+        }
       }
       if (!state.feeds.length) { state.configError = "This configuration does not contain any feed sources."; return; }
       state.canonicalConfig = true;
-      state.activeMode = state.feeds.length > 1 && params.get("mode") === "community" ? "community" : "my";
-      const requestedLayout = params.get("layout");
-      const requestedTheme = params.get("theme");
-      const requestedMode = params.get("mode");
+      const requestedMode = configValue("mode");
+      state.activeMode = state.feeds.length > 1 && requestedMode === "community" ? "community" : "my";
+      const requestedLayout = configValue("layout");
+      const requestedTheme = configValue("theme");
       if (requestedLayout && !["grid", "list"].includes(requestedLayout)) { state.configError = "This feed contains an unsupported layout setting."; return; }
       if (requestedTheme && !["auto", "light", "dark"].includes(requestedTheme)) { state.configError = "This feed contains an unsupported theme setting."; return; }
       if (requestedMode && !["my", "community"].includes(requestedMode)) { state.configError = "This feed contains an unsupported feed mode."; return; }
       state.layout = requestedLayout || "list";
       state.theme = requestedTheme || "auto";
+      state.canonicalQuery = configValue("q") || "";
+      state.canonicalTags = configValues("tag");
       return;
     }
 
