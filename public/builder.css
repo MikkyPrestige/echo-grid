@@ -1,5 +1,6 @@
 
-#app:has(.builder) { height:auto; min-height:100vh; overflow:auto; }
+#app.builder-mode { height:auto; min-height:100vh; overflow:auto; }
+#app.builder-mode #mode-tabs,#app.builder-mode #filter-bar,#app.builder-mode #tweet-list,#app.builder-mode #pagination,#app.builder-mode #loading-indicator,#app.builder-mode #error-message { display:none !important; }
 .builder { width:min(900px,100%); margin:0 auto; padding:28px 0 56px; }
 .builder-heading { margin:20px 0 28px; }
 .builder-eyebrow { color:var(--accent); font-size:.72rem; font-weight:800; letter-spacing:.16em; margin-bottom:10px; }
@@ -36,3 +37,5 @@
  .builder-source-row select { grid-column:1/-1; }
  .builder-options,.builder-extra,.builder-preview-items { grid-template-columns:1fr; }
 }
+.builder-preview-items.is-list { grid-template-columns:1fr; }
+.builder-source-status { grid-column:1/-1; color:#d66; font-size:.82rem; padding:8px 0; }
