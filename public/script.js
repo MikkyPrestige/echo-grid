@@ -54,9 +54,11 @@
     parseConfig();
 
     if (state.feeds.length === 0) {
-      showError(
-        "No feed configured. Visit a username URL or add ?feed= or ?feeds= with RSS URLs.",
-      );
+      if (window.EchoGridBuilder) {
+        window.EchoGridBuilder.mount(document.querySelector("#builder-root"));
+      } else {
+        showError("The Feed Builder could not be loaded. Please refresh the page.");
+      }
       return;
     }
 
