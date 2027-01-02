@@ -473,3 +473,12 @@ The Community first page showed NASA posts, which are newer than the OpenAI post
 Repository inspection, Cloudflare Pages dashboard configuration, homepage reachability, valid username API response, invalid username validation response, and iframe rendering have been owner-verified. Custom RSS retrieval works but exposes parser defects. Multiple-source Community aggregation is only partially verified.
 
 **Phase 1 remains open** until the Community feed inclusion is confirmed and the remaining core regression procedure is documented. The audit does not claim that browser console/network inspection or independent iframe scrolling has been completed.
+
+
+### Community aggregation follow-up — passed
+
+The owner checked the final page (page 3 of 3) of the Community feed and confirmed that it contains posts from both NASA and OpenAI. This closes the outstanding question about whether the Community view includes both configured sources across its paginated result set.
+
+**Result:** Multi-source Community aggregation confirmed for the tested OpenAI + NASA configuration. The first page showed NASA; the final page included both NASA and OpenAI. The owner also confirmed that My Feed showed only the first configured source (OpenAI).
+
+**Limit:** This is a successful owner-observed functional test for this two-source configuration. It is not a comprehensive automated test of arbitrary source counts, duplicate handling, or all pagination edge cases.
