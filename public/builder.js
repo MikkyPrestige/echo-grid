@@ -59,6 +59,7 @@
   }
   function mount(root) {
     root.classList.remove("hidden");
+    document.querySelector("#app").classList.add("builder-mode");
     const wrap = node("section", "builder");
     const head = node("header", "builder-heading");
     head.append(node("p", "builder-eyebrow", "ECHO GRID / FEED BUILDER"), node("h1", "", "Build your feed."),
@@ -136,24 +137,34 @@
       try {
         const config=normalizeConfiguration();
         previewBtn.disabled=true;previewBtn.textContent="Loading preview…";
-        const settled=await Promise.all(config.sources.map(async source=>{
+        const settled=await Promise.allSettled(config.sources.map(async source=>{
           const endpoint=source.type==="x"?"/api/rss?username="+encodeURIComponent(source.value):"/api/rss?url="+encodeURIComponent(source.value);
           const response=await fetch(endpoint);const data=await response.json();
-          if(!response.ok||!Array.isArray(data))throw new Error(data.error||"A source could not be loaded.");
+          if(!response.ok||!Array.isArray(data))throw new Error(data.error||"Source request failed.");
           return data.map(post=>({...post,_source:source.type==="x"?"@"+source.value:new URL(source.value).hostname}));
         }));
-        let posts=settled.flat().sort((a,b)=>(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0));
-        if(config.mode==="my")posts=settled[0]||[];
+        const successful=settled.map((result,index)=>({result,index})).filter(item=>item.result.status==="fulfilled");
+        const failed=settled.map((result,index)=>({result,index})).filter(item=>item.result.status==="rejected");
+        let posts=successful.flatMap(item=>item.result.value).sort((a,b)=>(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0));
+        if(config.mode==="my")posts=settled[0]?.status==="fulfilled"?settled[0].value:[];
+        failed.forEach(item=>{
+          const source=config.sources[item.index];
+          const label=source.type==="x"?"@"+source.value:new URL(source.value).hostname;
+          const status=node("p","builder-source-status","Unavailable: "+label+" — "+(item.result.reason?.message||"Request failed"));
+          cards.append(status);
+        });
         if(config.query)posts=posts.filter(p=>((p.text||"")+" "+(p.title||"")).toLowerCase().includes(config.query.toLowerCase()));
         if(config.tags.length)posts=posts.filter(p=>config.tags.some(t=>((p.text||"")+" "+(p.title||"")).toLowerCase().includes(t)));
         posts=posts.slice(0,6);
-        count.textContent=posts.length+" posts shown";
+        count.textContent=posts.length+" posts shown · "+successful.length+"/"+config.sources.length+" sources available";
+        cards.classList.toggle("is-list",config.layout==="list");
+        cards.classList.toggle("is-grid",config.layout==="grid");
         if(!posts.length)cards.append(node("p","builder-empty","No matching posts were returned. You can still generate this configuration."));
         posts.forEach(post=>{const card=node("article","builder-preview-card");card.append(node("strong","",post.authorName||post.authorHandle||post._source),node("p","",post.text||post.title||"Untitled post"),node("small","",post._source));cards.append(card);});
         const url=serialize(config);share.value=url;open.href=url;
         iframe.value='<iframe\n  src="'+url.replace(/&/g,"&amp;")+'"\n  width="100%"\n  height="600"\n  loading="lazy"\n  title="Echo Grid Feed"\n></iframe>';
         preview.classList.remove("hidden");output.classList.remove("hidden");
-        feedback.textContent="Preview ready. Share and embed URLs use the same version 1 configuration.";
+        feedback.textContent=failed.length ? "Preview loaded with "+failed.length+" unavailable source(s). Share and embed URLs are still available." : "Preview ready. Share and embed URLs use the same version 1 configuration.";
       } catch(error) { feedback.textContent=error.message||"Unable to preview this configuration."; }
       finally { previewBtn.disabled=false;previewBtn.textContent="Preview feed"; }
     });
