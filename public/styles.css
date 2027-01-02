@@ -52,7 +52,8 @@ body {
   background: var(--bg-primary);
   color: var(--text-primary);
   line-height: 1.5;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   transition: background var(--transition-speed), color var(--transition-speed);
 }
 
