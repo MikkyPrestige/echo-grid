@@ -1274,7 +1274,7 @@ All of this should be achieved without sacrificing the simplicity, lightweight a
 ---
 
 **Document status:** Implementation blueprint
-**Current stage:** Phase 1 — Foundation and Existing-Code Audit. Repository inspection, Cloudflare Pages dashboard settings, production homepage, username API responses and iframe rendering have been owner-verified and recorded in `docs/PHASE-1-FOUNDATION-AUDIT.md`. Custom RSS retrieval works but its normalization is defective; Community aggregation still needs confirmation that posts from both sources appear in the merged feed. Phase 1 remains open pending that final aggregation check and any remaining regression verification.
+**Current stage:** Phase 1 — Foundation and Existing-Code Audit. Repository inspection, Cloudflare Pages dashboard settings, production homepage, username API responses, two-source Community aggregation and iframe rendering have been owner-verified and recorded in `docs/PHASE-1-FOUNDATION-AUDIT.md`. Phase 1 is complete. Known custom RSS normalization defects, parser limitations, security hardening and additional regression automation remain recorded as work for their designated later phases; they are not silently treated as passing tests.
 **Release status:** Not yet started
 **Source repository:** https://github.com/MikkyPrestige/echo-grid
 
