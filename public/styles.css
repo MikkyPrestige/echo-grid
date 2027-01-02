@@ -52,7 +52,8 @@ body {
   background: var(--bg-primary);
   color: var(--text-primary);
   line-height: 1.5;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   transition: background var(--transition-speed), color var(--transition-speed);
 }
 
@@ -424,6 +425,23 @@ body {
   background: var(--bg-card);
   border-radius: 12px;
   margin: 10px 0;
+}
+
+.feed-error {
+  margin: 0 0 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 20px;
+  color: var(--text-secondary);
 }
 
 .hidden {

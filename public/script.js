@@ -7,6 +7,7 @@
     activeFilterText: "",
     activeTags: new Set(),
     allTweets: [],
+    feedErrors: [],
     filteredTweets: [],
     currentPage: 1,
     tweetsPerPage: 5,
@@ -80,8 +81,8 @@
     // Restore shareable filters before falling back to browser-local preferences.
     const params = new URLSearchParams(window.location.search);
     const urlFilter = params.get("filter");
-    const canonicalTags = params.getAll("tag");
-    state.activeFilterText = params.get("q") || "";
+    const canonicalTags = state.canonicalTags || params.getAll("tag");
+    state.activeFilterText = state.canonicalQuery || params.get("q") || "";
     dom.filterInput.value = state.activeFilterText;
 
     if (state.canonicalConfig) {
@@ -128,14 +129,50 @@
   function parseConfig() {
     const params = new URLSearchParams(window.location.search);
 
-    if (params.has("v") || params.has("source")) {
-      const version = params.get("v");
+    // Grid managers and some embed editors can preserve HTML-escaped query keys.
+    // Treat repeated "amp;" prefixes as aliases of the original configuration keys.
+    const configValues = (key) => {
+      // Combine normal and HTML-escaped parameter names. Some host editors
+      // preserve an empty normal key alongside an escaped key.
+      return Array.from(params.entries())
+        .filter(([name]) => name.replace(/^(?:amp;)+/i, "") === key)
+        .map(([, value]) => value)
+        .filter(value => value !== "");
+    };
+    const configValue = (key) => {
+      const values = configValues(key);
+      return values.length ? values[0] : null;
+    };
+
+    const canonicalSources = configValues("source");
+    const version = configValue("v");
+    if (version !== null || canonicalSources.length) {
       if (version !== "1") { state.configError = "This feed uses an unsupported configuration version."; return; }
+      if (!canonicalSources.length) {
+        state.configError = "No feed source was found. For LUKSO Grid, use the raw feed URL as the IFRAME widget's properties.src, not the HTML iframe snippet.";
+        return;
+      }
       const seen = new Set();
-      for (const raw of params.getAll("source")) {
+      for (const rawValue of canonicalSources) {
+        let raw = String(rawValue || "").trim();
+        // Grid editors may apply more than one URL-encoding layer. Decode only
+        // until the typed-source separator is recovered, with a strict bound.
+        for (let attempt = 0; attempt < 10 && !raw.includes(":"); attempt++) {
+          try {
+            const decoded = decodeURIComponent(raw);
+            if (decoded === raw) break;
+            raw = decoded;
+          } catch {
+            break;
+          }
+        }
+        raw = raw.replace(/&colon;|&#0*58;|&#x0*3a;/gi, ":");
         const separator = raw.indexOf(":");
-        if (separator < 1) { state.configError = "A feed source is malformed."; return; }
-        const type = raw.slice(0, separator), value = raw.slice(separator + 1);
+        if (separator < 1) {
+          state.configError = 'Echo Grid received a source value without a readable type separator. Expected "x:username" or "rss:https://…". In LUKSO Grid, use the raw URL in the IFRAME widget’s properties.src, or use the Add to Grid link from the builder.';
+          return;
+        }
+        const type = raw.slice(0, separator), value = raw.slice(separator + 1).trim();
         try {
           let normalized;
           if (type === "x") {
@@ -149,19 +186,26 @@
           } else throw new Error();
           const key = type + ":" + normalized;
           if (!seen.has(key)) { seen.add(key); state.sourceTypes.push(type); state.feeds.push(normalized); }
-        } catch { state.configError = "A feed source is invalid. Check the URL or X username."; return; }
+        } catch {
+          state.configError = type === "x"
+            ? "The X username in this feed URL is invalid."
+            : "The RSS source URL is invalid. Use a public HTTP(S) feed URL without embedded credentials.";
+          return;
+        }
       }
       if (!state.feeds.length) { state.configError = "This configuration does not contain any feed sources."; return; }
       state.canonicalConfig = true;
-      state.activeMode = state.feeds.length > 1 && params.get("mode") === "community" ? "community" : "my";
-      const requestedLayout = params.get("layout");
-      const requestedTheme = params.get("theme");
-      const requestedMode = params.get("mode");
+      const requestedMode = configValue("mode");
+      state.activeMode = state.feeds.length > 1 && requestedMode === "community" ? "community" : "my";
+      const requestedLayout = configValue("layout");
+      const requestedTheme = configValue("theme");
       if (requestedLayout && !["grid", "list"].includes(requestedLayout)) { state.configError = "This feed contains an unsupported layout setting."; return; }
       if (requestedTheme && !["auto", "light", "dark"].includes(requestedTheme)) { state.configError = "This feed contains an unsupported theme setting."; return; }
       if (requestedMode && !["my", "community"].includes(requestedMode)) { state.configError = "This feed contains an unsupported feed mode."; return; }
       state.layout = requestedLayout || "list";
       state.theme = requestedTheme || "auto";
+      state.canonicalQuery = configValue("q") || "";
+      state.canonicalTags = configValues("tag");
       return;
     }
 
@@ -215,6 +259,7 @@
   async function fetchAllFeeds() {
     setLoading(true);
     state.allTweets = [];
+    state.feedErrors = [];
 
     const fetchPromises = state.feeds.map(async (feedUrl, idx) => {
       const endpoint = state.sourceTypes[idx] === "x"
@@ -223,34 +268,49 @@
 
       try {
         const response = await fetch(endpoint);
+        let data;
 
-        const data = await response.json();
+        try {
+          data = await response.json();
+        } catch {
+          throw new Error(`Feed service returned an unreadable response (HTTP ${response.status}).`);
+        }
 
         if (!response.ok) {
           throw new Error(
-            data.error || `Request failed with status ${response.status}`,
+            data?.error || `Request failed with status ${response.status}`,
           );
         }
 
         if (!Array.isArray(data)) {
-          throw new Error("Invalid RSS response");
+          throw new Error(data?.error || "Feed service returned an invalid response.");
         }
 
-        return data.map((tweet) => ({
-          ...tweet,
-          sourceFeed: idx,
-        }));
+        return {
+          feedIndex: idx,
+          tweets: data.map((tweet) => ({
+            ...tweet,
+            sourceFeed: idx,
+          })),
+          error: null,
+        };
       } catch (err) {
         console.error(`Failed to fetch feed ${idx}:`, err);
-        return [];
+        return {
+          feedIndex: idx,
+          tweets: [],
+          error: err instanceof Error ? err.message : "The feed could not be loaded.",
+        };
       }
     });
 
-    const results = await Promise.allSettled(fetchPromises);
+    const results = await Promise.all(fetchPromises);
 
-    results.forEach((res) => {
-      if (res.status === "fulfilled") {
-        state.allTweets = state.allTweets.concat(res.value);
+    results.forEach(({ tweets, feedIndex, error }) => {
+      state.allTweets = state.allTweets.concat(tweets);
+
+      if (error) {
+        state.feedErrors.push({ feedIndex, message: error });
       }
     });
 
@@ -379,18 +439,36 @@
 
     dom.tweetList.innerHTML = "";
 
+    const visibleFeedErrors = state.feedErrors.filter(({ feedIndex }) =>
+      state.activeMode === "my"
+        ? feedIndex === state.userFeedIndex
+        : true,
+    );
+
+    visibleFeedErrors.forEach(({ feedIndex, message }) => {
+      const notice = document.createElement("div");
+      notice.className = "feed-error";
+      notice.setAttribute("role", "status");
+
+      const sourceLabel = state.sourceTypes[feedIndex] === "x"
+        ? `@${state.feeds[feedIndex]}`
+        : `RSS source ${feedIndex + 1}`;
+
+      notice.textContent = `${sourceLabel} could not be loaded: ${message}`;
+      dom.tweetList.appendChild(notice);
+    });
+
     if (pageTweets.length === 0) {
-      dom.tweetList.innerHTML = `
-        <div style="text-align:center;padding:20px;">
-          <svg width="28" height="28" viewBox="0 0 24 24"
-            fill="none" stroke="currentColor"
-            stroke-width="1.5" opacity="0.5">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-          <p>No tweets found</p>
-        </div>
-      `;
+      const emptyState = document.createElement("div");
+      emptyState.className = "empty-state";
+
+      const message = document.createElement("p");
+      message.textContent = visibleFeedErrors.length
+        ? "No posts are available until the feed can be reached."
+        : "No tweets found";
+
+      emptyState.appendChild(message);
+      dom.tweetList.appendChild(emptyState);
     } else {
       pageTweets.forEach((tweet) =>
         dom.tweetList.appendChild(createTweetCard(tweet)),
