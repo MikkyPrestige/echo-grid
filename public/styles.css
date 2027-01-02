@@ -451,3 +451,38 @@ body {
     font-size: 0.8rem;
   }
 }
+/* Explicit configuration themes override the visitor system preference. */
+.light-mode {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f7f9f9;
+  --bg-card: #ffffff;
+  --text-primary: #0f1419;
+  --text-secondary: #536471;
+  --border-color: #eff3f4;
+  --accent: #1d9bf0;
+  --accent-hover: #1a8cd8;
+  --chip-bg: #eff3f4;
+  --chip-text: #0f1419;
+  --chip-active-bg: #1d9bf0;
+  --chip-active-text: #ffffff;
+  --spinner-color: #1d9bf0;
+  --dot-color: #00ba7c;
+  --shadow-color: rgba(0,0,0,0.08);
+}
+.dark-mode {
+  --bg-primary: #0f1419;
+  --bg-secondary: #1a1f26;
+  --bg-card: #1e2732;
+  --text-primary: #e7e9ea;
+  --text-secondary: #8b98a5;
+  --border-color: #2f3336;
+  --accent: #1d9bf0;
+  --accent-hover: #1a8cd8;
+  --chip-bg: #2f3336;
+  --chip-text: #e7e9ea;
+  --chip-active-bg: #1d9bf0;
+  --chip-active-text: #ffffff;
+  --spinner-color: #1d9bf0;
+  --dot-color: #00ba7c;
+  --shadow-color: rgba(0,0,0,0.4);
+}

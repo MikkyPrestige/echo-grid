@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Echo Grid</title>
     <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/builder.css" />
   </head>
   <body>
     <div id="app" class="dark-mode">
@@ -63,11 +64,13 @@
       </div>
 
       <div id="error-message" class="hidden"></div>
+      <main id="builder-root" class="hidden"></main>
 
       <!-- shown in header when active -->
       <div id="activity-dot" class="hidden" title="Active today"></div>
     </div>
 
+    <script src="/builder.js"></script>
     <script src="/script.js"></script>
     <script async defer data-collect-dnt="true" src="https://scripts.simpleanalyticscdn.com/latest.js"></script>
   </body>
