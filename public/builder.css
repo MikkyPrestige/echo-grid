@@ -44,3 +44,7 @@
 }
 .builder-preview-items.is-list { grid-template-columns:1fr; }
 .builder-source-status { grid-column:1/-1; color:#d66; font-size:.82rem; padding:8px 0; }
+
+.builder-copy-status { display:block; min-height:1.25em; margin-top:7px; color:var(--text-secondary); font-size:.78rem; font-weight:500; }
+.builder-copy-status.is-success { color:var(--dot-color); }
+.builder-help { display:block; margin-top:8px; color:var(--text-secondary); font-size:.78rem; line-height:1.5; font-weight:400; }
