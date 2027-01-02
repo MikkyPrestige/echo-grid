@@ -2,7 +2,7 @@
 
 **Project:** Echo Grid
 **Repository:** https://github.com/MikkyPrestige/echo-grid
-**Current deployment:** https://echo-grid.zero-prestige.workers.dev
+**Current deployment:** https://echo-grid.pages.dev
 **Hosting:** Cloudflare Pages
 **Release objective:** A meaningful product update alongside the Cloudflare migration.
 
@@ -348,7 +348,7 @@ Example:
 
 ```html
 <iframe
-  src="https://echo-grid.zero-prestige.workers.dev/..."
+  src="https://echo-grid.pages.dev/..."
   width="100%"
   height="600"
   frameborder="0"
@@ -712,7 +712,7 @@ source=rss:https://example.com/feed.xml
 A complete generated URL may look like:
 
 ```text
-https://echo-grid.zero-prestige.workers.dev/?v=1&source=x%3Aopenai&source=rss%3Ahttps%3A%2F%2Fexample.com%2Ffeed.xml&mode=community&layout=grid&theme=dark&q=cloudflare&tag=workers&tag=serverless
+https://echo-grid.pages.dev/?v=1&source=x%3Aopenai&source=rss%3Ahttps%3A%2F%2Fexample.com%2Ffeed.xml&mode=community&layout=grid&theme=dark&q=cloudflare&tag=workers&tag=serverless
 ```
 
 This represents two ordered sources, Community mode, Grid layout, a dark theme, a live search query and two active keyword tags.
@@ -1124,7 +1124,7 @@ Echo Grid is also now running on Cloudflare Pages.
 
 Explore the updated experience:
 
-https://echo-grid.zero-prestige.workers.dev
+https://echo-grid.pages.dev
 
 The final announcement should be adjusted to reflect only features that have actually shipped.
 
@@ -1274,7 +1274,7 @@ All of this should be achieved without sacrificing the simplicity, lightweight a
 ---
 
 **Document status:** Implementation blueprint
-**Current stage:** URL configuration contract defined on `docs/url-config-contract`; Phase 1 — Foundation and Existing-Code Audit remains next.
+**Current stage:** Phase 1 — Foundation and Existing-Code Audit. Repository inspection and Cloudflare Pages dashboard settings are verified and recorded in `docs/PHASE-1-FOUNDATION-AUDIT.md`; production runtime smoke checks remain outstanding.
 **Release status:** Not yet started
 **Source repository:** https://github.com/MikkyPrestige/echo-grid
 
