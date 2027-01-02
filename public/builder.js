@@ -97,10 +97,19 @@
     output.append(node("h2","","Ready to share"));
     const share = document.createElement("input"); share.readOnly=true;
     const shareCopy=node("button","builder-secondary","Copy URL"); shareCopy.type="button";
-    const shareField=field("Share URL",share); shareField.append(shareCopy); output.append(shareField);
+    const shareStatus=node("span","builder-copy-status"); shareStatus.setAttribute("role","status"); shareStatus.setAttribute("aria-live","polite");
+    const shareField=field("Share URL",share); shareField.append(shareCopy,shareStatus); output.append(shareField);
     const iframe=document.createElement("textarea"); iframe.readOnly=true; iframe.rows=4;
     const iframeCopy=node("button","builder-secondary","Copy embed"); iframeCopy.type="button";
-    const iframeField=field("Embed code",iframe); iframeField.append(iframeCopy); output.append(iframeField);
+    const iframeStatus=node("span","builder-copy-status"); iframeStatus.setAttribute("role","status"); iframeStatus.setAttribute("aria-live","polite");
+    const iframeField=field("Website embed code",iframe); iframeField.append(iframeCopy,iframeStatus); output.append(iframeField);
+    const gridUrl=document.createElement("input"); gridUrl.readOnly=true;
+    const gridCopy=node("button","builder-secondary","Copy Grid URL"); gridCopy.type="button";
+    const gridStatus=node("span","builder-copy-status"); gridStatus.setAttribute("role","status"); gridStatus.setAttribute("aria-live","polite");
+    const gridField=field("LUKSO Grid · IFRAME properties.src",gridUrl);
+    gridField.append(gridCopy,gridStatus);
+    gridField.append(node("small","builder-help","For LUKSO Grid, use this raw URL as the IFRAME widget's properties.src. Do not paste the HTML iframe snippet into the src field."));
+    output.append(gridField);
     const open=node("a","builder-open","Open configured feed ↗"); open.target="_blank"; open.rel="noopener noreferrer"; output.append(open);
     wrap.append(preview,output); root.replaceChildren(wrap);
 
@@ -126,12 +135,26 @@
     theme.addEventListener("change",()=>state.theme=theme.value);
     query.addEventListener("input",()=>state.query=query.value);
     tags.addEventListener("input",()=>state.tags=tags.value.split(","));
-    async function copy(value,message) {
-      try { await navigator.clipboard.writeText(value); feedback.textContent=message; }
-      catch { feedback.textContent="Clipboard access was blocked. Select the text and copy it manually."; }
+    async function copy(value,button,status,sourceField,defaultLabel) {
+      if (button._copyTimer) clearTimeout(button._copyTimer);
+      try {
+        if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") throw new Error("Clipboard API unavailable");
+        await navigator.clipboard.writeText(value);
+        button.textContent="Copied ✓";
+        status.textContent="Copied to clipboard.";
+        status.classList.add("is-success");
+        button._copyTimer=setTimeout(()=>{button.textContent=defaultLabel;status.textContent="";status.classList.remove("is-success");},2200);
+      } catch {
+        sourceField.focus();
+        sourceField.select();
+        button.textContent="Copy unavailable";
+        status.textContent="Clipboard access is blocked in this embedded context. The text is selected; copy it manually.";
+        status.classList.remove("is-success");
+      }
     }
-    shareCopy.addEventListener("click",()=>copy(share.value,"Share URL copied."));
-    iframeCopy.addEventListener("click",()=>copy(iframe.value,"Embed code copied."));
+    shareCopy.addEventListener("click",()=>copy(share.value,shareCopy,shareStatus,share,"Copy URL"));
+    iframeCopy.addEventListener("click",()=>copy(iframe.value,iframeCopy,iframeStatus,iframe,"Copy embed"));
+    gridCopy.addEventListener("click",()=>copy(gridUrl.value,gridCopy,gridStatus,gridUrl,"Copy Grid URL"));
     previewBtn.addEventListener("click",async()=>{
       feedback.textContent="";cards.replaceChildren();output.classList.add("hidden");
       try {
@@ -161,8 +184,8 @@
         cards.classList.toggle("is-grid",config.layout==="grid");
         if(!posts.length)cards.append(node("p","builder-empty","No matching posts were returned. You can still generate this configuration."));
         posts.forEach(post=>{const card=node("article","builder-preview-card");card.append(node("strong","",post.authorName||post.authorHandle||post._source),node("p","",post.text||post.title||"Untitled post"),node("small","",post._source));cards.append(card);});
-        const url=serialize(config);share.value=url;open.href=url;
-        iframe.value='<iframe\n  src="'+url.replace(/&/g,"&amp;")+'"\n  width="100%"\n  height="600"\n  loading="lazy"\n  title="Echo Grid Feed"\n></iframe>';
+        const url=serialize(config);share.value=url;gridUrl.value=url;open.href=url;
+        iframe.value='<iframe\n  src="'+url.replace(/&/g,"&amp;")+'"\n  width="100%"\n  height="600"\n  loading="lazy"\n  allow="clipboard-write"\n  title="Echo Grid Feed"\n></iframe>';
         preview.classList.remove("hidden");output.classList.remove("hidden");
         feedback.textContent=failed.length ? "Preview loaded with "+failed.length+" unavailable source(s). Share and embed URLs are still available." : "Preview ready. Share and embed URLs use the same version 1 configuration.";
       } catch(error) { feedback.textContent=error.message||"Unable to preview this configuration."; }
