@@ -1274,7 +1274,7 @@ All of this should be achieved without sacrificing the simplicity, lightweight a
 ---
 
 **Document status:** Implementation blueprint
-**Current stage:** Phase 1 — Foundation and Existing-Code Audit. Repository inspection and Cloudflare Pages dashboard settings are verified. The owner confirms the production homepage opens and normal app usage works; targeted API and iframe smoke checks remain outstanding. Findings are recorded in `docs/PHASE-1-FOUNDATION-AUDIT.md`.
+**Current stage:** Phase 1 — Foundation and Existing-Code Audit. Repository inspection and Cloudflare Pages dashboard settings are verified. The owner confirms the production homepage opens and normal app usage works. The live username API returned a real OpenAI post and rejected an invalid username with the expected error body; custom RSS and iframe checks remain outstanding. Findings are recorded in `docs/PHASE-1-FOUNDATION-AUDIT.md`.
 **Release status:** Not yet started
 **Source repository:** https://github.com/MikkyPrestige/echo-grid
 
