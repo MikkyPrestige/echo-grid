@@ -430,3 +430,46 @@ The following still require a normal browser/network test:
 
 **Dashboard verification result:** Complete based on the owner-provided settings.  
 **Production runtime verification result:** Pending.
+
+
+---
+
+## 13. Owner-verified production smoke-test results
+
+**Verification date:** 2 January 2027  
+**Verification method:** Repository owner opened the production URLs in a normal browser and supplied the returned content/results.
+
+| Test | Observed result | Status |
+|---|---|---|
+| Production homepage | Owner confirms https://echo-grid.pages.dev/ opens and works normally | Pass |
+| Valid X username API | `/api/rss?username=openai` returned a JSON array containing an OpenAI post | Pass |
+| Invalid X username API | `/api/rss?username=invalid%21` returned `{"error":"Invalid username"}`; owner did not provide the HTTP status code | Response behavior pass; status code not independently confirmed |
+| Custom BBC RSS API | Returned a populated JSON array of BBC posts | Fetch pass; normalization fail |
+| Multiple-source My Feed | OpenAI-only post shown when My Feed selected | Pass |
+| Multiple-source Community | NASA posts shown on first page; owner shared only first page, so OpenAI's presence elsewhere in the merged feed is not yet confirmed | Partial |
+| iframe embedding | Local HTML test page loaded Echo Grid and rendered the OpenAI feed inside an iframe | Render pass; independent iframe scrolling not explicitly confirmed |
+
+### Production defects exposed by the custom RSS test
+
+The BBC feed request returned entries, but the normalized data contains clear parsing defects:
+
+- Titles retain RSS CDATA wrappers.
+- Article descriptions/text are empty.
+- HTML entities such as `&amp;` remain encoded in IDs and URLs.
+- IDs include query-string tracking parameters rather than a stable article identifier.
+- The author handle is incorrectly inferred as `@news`.
+- The platform is hardcoded as `x` for BBC entries.
+- The channel image is used as an avatar, not distinguished from an author identity.
+- Article images are not extracted in the sample response.
+
+These findings confirm that custom RSS retrieval works, but the current parser does not correctly normalize this real-world feed. Track this under the planned RSS/Atom compatibility and source-normalization phase; do not treat the custom RSS test as a full pass.
+
+### Multiple-source follow-up still required
+
+The Community first page showed NASA posts, which are newer than the OpenAI post shown in My Feed. This is consistent with chronological aggregation, but it does not prove that OpenAI posts are included in the merged result. Verify a later Community page or search within Community for an identifiable OpenAI post before marking multi-source aggregation fully passed.
+
+### Corrected Phase 1 status
+
+Repository inspection, Cloudflare Pages dashboard configuration, homepage reachability, valid username API response, invalid username validation response, and iframe rendering have been owner-verified. Custom RSS retrieval works but exposes parser defects. Multiple-source Community aggregation is only partially verified.
+
+**Phase 1 remains open** until the Community feed inclusion is confirmed and the remaining core regression procedure is documented. The audit does not claim that browser console/network inspection or independent iframe scrolling has been completed.
