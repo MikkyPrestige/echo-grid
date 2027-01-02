@@ -109,7 +109,7 @@ export async function onRequestGet({ request, env }) {
     const xml = await response.text();
 
     // Do not report an upstream HTML/error page as a valid, empty feed.
-    if (!/<(?:rss|feed|rdf:rdf)\\b/i.test(xml)) {
+    if (!/<(?:rss|feed|rdf:rdf)\b/i.test(xml)) {
       return new Response(
         JSON.stringify({
           error: "The source responded, but it did not return a readable RSS or Atom feed.",
@@ -121,7 +121,7 @@ export async function onRequestGet({ request, env }) {
       );
     }
 
-    if (/<feed\\b/i.test(xml) && !/<item\\b/i.test(xml)) {
+    if (/<feed\b/i.test(xml) && !/<item\b/i.test(xml)) {
       return new Response(
         JSON.stringify({
           error: "This source returned an Atom feed. Atom parsing is not supported yet.",
@@ -206,7 +206,7 @@ function extractItems(xml) {
 }
 
 function extractTag(itemXml, tag) {
-  const regex = new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i");
+  const regex = new RegExp(`<${tag}\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i");
 
   const match = itemXml.match(regex);
   return match ? match[1].trim() : "";
