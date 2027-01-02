@@ -131,11 +131,12 @@
     // Grid managers and some embed editors can preserve HTML-escaped query keys.
     // Treat repeated "amp;" prefixes as aliases of the original configuration keys.
     const configValues = (key) => {
-      const direct = params.getAll(key);
-      if (direct.length) return direct;
+      // Combine normal and HTML-escaped parameter names. Some host editors
+      // preserve an empty normal key alongside an escaped key.
       return Array.from(params.entries())
-        .filter(([name]) => name.replace(/^(?:amp;)+/, "") === key)
-        .map(([, value]) => value);
+        .filter(([name]) => name.replace(/^(?:amp;)+/i, "") === key)
+        .map(([, value]) => value)
+        .filter(value => value !== "");
     };
     const configValue = (key) => {
       const values = configValues(key);
@@ -153,13 +154,21 @@
       const seen = new Set();
       for (const rawValue of canonicalSources) {
         let raw = String(rawValue || "").trim();
-        // Recover one extra encoding layer if a host editor encoded the typed-source separator twice.
-        if (!raw.includes(":")) {
-          try { raw = decodeURIComponent(raw); } catch {}
+        // Grid editors may apply more than one URL-encoding layer. Decode only
+        // until the typed-source separator is recovered, with a strict bound.
+        for (let attempt = 0; attempt < 5 && !raw.includes(":"); attempt++) {
+          try {
+            const decoded = decodeURIComponent(raw);
+            if (decoded === raw) break;
+            raw = decoded;
+          } catch {
+            break;
+          }
         }
+        raw = raw.replace(/&colon;|&#0*58;|&#x0*3a;/gi, ":");
         const separator = raw.indexOf(":");
         if (separator < 1) {
-          state.configError = 'A feed source is malformed. Expected "x:username" or "rss:https://…".';
+          state.configError = 'Echo Grid received a source value without a readable type separator. Expected "x:username" or "rss:https://…". In LUKSO Grid, use the raw URL in the IFRAME widget’s properties.src, or use the Add to Grid link from the builder.';
           return;
         }
         const type = raw.slice(0, separator), value = raw.slice(separator + 1).trim();
