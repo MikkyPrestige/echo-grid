@@ -154,8 +154,14 @@
       if (!state.feeds.length) { state.configError = "This configuration does not contain any feed sources."; return; }
       state.canonicalConfig = true;
       state.activeMode = state.feeds.length > 1 && params.get("mode") === "community" ? "community" : "my";
-      state.layout = ["grid", "list"].includes(params.get("layout")) ? params.get("layout") : "list";
-      state.theme = ["auto", "light", "dark"].includes(params.get("theme")) ? params.get("theme") : "auto";
+      const requestedLayout = params.get("layout");
+      const requestedTheme = params.get("theme");
+      const requestedMode = params.get("mode");
+      if (requestedLayout && !["grid", "list"].includes(requestedLayout)) { state.configError = "This feed contains an unsupported layout setting."; return; }
+      if (requestedTheme && !["auto", "light", "dark"].includes(requestedTheme)) { state.configError = "This feed contains an unsupported theme setting."; return; }
+      if (requestedMode && !["my", "community"].includes(requestedMode)) { state.configError = "This feed contains an unsupported feed mode."; return; }
+      state.layout = requestedLayout || "list";
+      state.theme = requestedTheme || "auto";
       return;
     }
 
