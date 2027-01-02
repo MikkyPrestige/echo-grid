@@ -95,13 +95,44 @@ export async function onRequestGet({ request, env }) {
         `RSS fetch failed for ${parsedFeedUrl.href}: HTTP ${response.status}`,
       );
 
-      return new Response("[]", {
-        status: 200,
-        headers: baseHeaders,
-      });
+      return new Response(
+        JSON.stringify({
+          error: `The upstream feed service returned HTTP ${response.status}.`,
+        }),
+        {
+          status: 502,
+          headers: { ...baseHeaders, "Cache-Control": "no-store" },
+        },
+      );
     }
 
     const xml = await response.text();
+
+    // Do not report an upstream HTML/error page as a valid, empty feed.
+    if (!/<(?:rss|feed|rdf:rdf)\\b/i.test(xml)) {
+      return new Response(
+        JSON.stringify({
+          error: "The source responded, but it did not return a readable RSS or Atom feed.",
+        }),
+        {
+          status: 502,
+          headers: { ...baseHeaders, "Cache-Control": "no-store" },
+        },
+      );
+    }
+
+    if (/<feed\\b/i.test(xml) && !/<item\\b/i.test(xml)) {
+      return new Response(
+        JSON.stringify({
+          error: "This source returned an Atom feed. Atom parsing is not supported yet.",
+        }),
+        {
+          status: 415,
+          headers: { ...baseHeaders, "Cache-Control": "no-store" },
+        },
+      );
+    }
+
     const tweets = parseRSS(xml);
 
     return new Response(JSON.stringify(tweets), {
@@ -115,10 +146,15 @@ export async function onRequestGet({ request, env }) {
   } catch (error) {
     console.error("RSS fetch error:", error);
 
-    return new Response("[]", {
-      status: 200,
-      headers: baseHeaders,
-    });
+    return new Response(
+      JSON.stringify({
+        error: "Could not reach the upstream feed service. Try again later.",
+      }),
+      {
+        status: 502,
+        headers: { ...baseHeaders, "Cache-Control": "no-store" },
+      },
+    );
   }
 }
 
