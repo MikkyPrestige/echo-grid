@@ -334,19 +334,11 @@ Users should be able to modify their sources without restarting the process.
 
 ### 2.3 Configuration Generation
 
-Generate a configuration that can be represented through URL parameters.
+Generate all new shareable and embed URLs using the versioned canonical format defined in **Section 7.1 — URL Configuration Contract**.
 
-Preserve compatibility with existing conventions:
+Continue accepting existing username routes and legacy query parameters so current bookmarks and embeds do not break. Legacy formats are compatibility inputs; the Feed Builder must not generate new legacy-format URLs.
 
-- `/{username}`
-- `?feed=`
-- `?feeds=`
-- `?mode=multi`
-- `?filter=`
-
-Introduce new parameters only where necessary.
-
-Avoid creating multiple competing URL formats.
+Do not invent a second configuration format for embeds. The iframe URL and the share URL must serialize the exact same feed configuration.
 
 ### 2.4 Embed Generator
 
@@ -681,7 +673,116 @@ The API safely handles untrusted public feed URLs, redirects, malformed response
 
 The URL should serve as a portable representation of a feed configuration.
 
-### Requirements
+## 7.1 URL Configuration Contract
+
+**Decision:** Use one versioned, query-parameter-based format for all newly generated share and embed URLs. Existing routes and query formats remain supported as legacy inputs.
+
+This contract is the shared interface between the Feed Builder, feed viewer, share links and iframe generator. These features must use the same serializer and parser rather than constructing URLs independently.
+
+### Canonical format — version 1
+
+Use the following parameters:
+
+| Parameter | Meaning | Rules |
+|---|---|---|
+| `v` | Configuration format version | Required; currently `1`. |
+| `source` | Feed source descriptor | Repeat once per source; preserve order. |
+| `mode` | Active feed mode | `community` displays all sources; omitted means `my` (the first source). |
+| `layout` | Post presentation | `grid` or `list`. New Feed Builder configurations default to `grid`. |
+| `theme` | Colour theme | `auto`, `light` or `dark`. Default is `auto`. |
+| `q` | Live text-search query | Optional; omit when empty. Preserve the complete query as one value. |
+| `tag` | Active keyword-filter tag | Repeat once per tag; do not comma-join tags. |
+
+Each `source` value is typed:
+
+- `x:<username>` — an X profile. Store the username without the leading `@`; validate it using the existing X username rules.
+- `rss:<url>` — an absolute public RSS or Atom feed URL using HTTP or HTTPS.
+
+The `rss:` descriptor identifies a feed URL, not a promise that the document is RSS 2.0. Feed format detection belongs to the feed parser.
+
+### Example
+
+Readable source values:
+
+```text
+source=x:openai
+source=rss:https://example.com/feed.xml
+```
+
+A complete generated URL may look like:
+
+```text
+https://echo-grid.zero-prestige.workers.dev/?v=1&source=x%3Aopenai&source=rss%3Ahttps%3A%2F%2Fexample.com%2Ffeed.xml&mode=community&layout=grid&theme=dark&q=cloudflare&tag=workers&tag=serverless
+```
+
+This represents two ordered sources, Community mode, Grid layout, a dark theme, a live search query and two active keyword tags.
+
+### Source and mode semantics
+
+1. The order of repeated `source` parameters is significant and must be preserved.
+2. The first source is the source shown by **My Feed**.
+3. **Community** combines every configured source in chronological order.
+4. If `mode` is omitted, the active mode is `my`. Emit `mode=community` only when Community is selected.
+5. A single-source configuration always behaves as My Feed; an irrelevant Community setting must not create a second mode.
+6. Normalize and validate each source before serialization. Remove an optional leading `@` from X usernames, normalize RSS URLs with the standard `URL` API, and remove URL fragments because fragments are not sent in HTTP requests.
+7. Duplicate normalized sources should be removed while retaining the first occurrence and its position.
+
+### Defaults and state
+
+- **Layout:** Existing links without a layout parameter must continue rendering as List View, preserving current embeds. The new Feed Builder should start with Grid View selected and serialize the selected layout explicitly.
+- **Theme:** Missing theme means `auto`, preserving system light/dark detection. Explicit `light` and `dark` values override the visitor's system preference.
+- **Search:** `q` restores the live text-search field and its filter. It is independent of keyword tags.
+- **Tags:** Each `tag` parameter restores one active tag. Normalize tags consistently with the existing lowercase tag behavior. A tag may contain commas because tags are no longer represented as a comma-separated string.
+- **Pagination:** The current page is transient view state and is not part of the shareable feed configuration.
+- **Personal preferences:** localStorage must not be the source of truth for a shared configuration. State explicitly represented in the URL takes precedence; generated share and embed URLs must contain the active settings needed to reproduce the intended view.
+
+Newly generated URLs should always include `v=1`, the ordered `source` values, and explicit `layout` and `theme` values. They should include `mode=community`, `q` and repeated `tag` parameters only when applicable.
+
+### Legacy URL compatibility
+
+The parser must continue accepting these existing formats:
+
+| Legacy format | Interpretation |
+|---|---|
+| `/{username}` | One X profile source. |
+| `?feed=<url>` | One custom RSS/Atom source. |
+| `?feeds=<url1>,<url2>` | Multiple custom RSS/Atom sources. |
+| `?mode=multi` or `?mode=community` | Community mode. |
+| `?filter=tag1,tag2` | Legacy comma-separated keyword tags. |
+
+Legacy formats are read-compatible only. New share URLs and iframe snippets must use version 1 with repeated typed `source` parameters and repeated `tag` parameters. The comma-separated `feeds` and `filter` formats must not be generated because commas can be legitimate characters inside feed URLs and tag text.
+
+When both canonical `source` parameters and legacy source parameters are present, canonical `source` values take precedence. Otherwise, parse legacy `feeds` before legacy `feed`, then fall back to the single-username path. An invalid canonical source must produce a visible configuration error; it must not silently fall back to a legacy source.
+
+A `source` configuration must include the supported version `v=1`. Unknown versions must produce a clear unsupported-configuration message rather than being interpreted as version 1.
+
+### Encoding and URL update rules
+
+- Build and parse URLs with the standard `URL` and `URLSearchParams` APIs.
+- Append each source and tag as a separate parameter. Do not manually concatenate query strings or pre-encode values before passing them to `URLSearchParams`; this avoids delimiter bugs and double encoding.
+- Feed URLs containing their own query parameters, commas, ampersands, equals signs or non-ASCII characters must survive a serialize/parse round trip.
+- Runtime URL synchronization must update only Echo Grid-owned parameters and preserve unrelated query parameters and the URL fragment.
+- The Feed Builder's copy/share action should create a clean canonical URL containing only the supported Echo Grid configuration, not carry unrelated tracking parameters into a new share link.
+- The generated iframe `src` must be the same canonical URL as the share link. Only the iframe presentation attributes (such as width, height, title and lazy loading) should be added around it.
+
+### Validation and practical limits
+
+- X usernames must pass the existing username validation rules.
+- RSS/Atom URLs must be absolute HTTP(S) URLs. URLs containing embedded username/password credentials are not allowed.
+- Feed URLs must be public and safe to share. Do not put private tokens, passwords or API keys in feed URL query strings.
+- Frontend validation is for immediate user feedback only. The Cloudflare Function remains the security boundary and must independently validate the destination, including redirect destinations, DNS/IP resolution, private/reserved address ranges, timeout, response size and content type.
+- Do not silently truncate sources or settings. Invalid or unsupported values must produce clear feedback.
+- A hard maximum source count and maximum serialized URL length are intentionally not fixed in this design decision. Establish them during the security/performance work using Cloudflare request constraints and realistic feed URLs; enforce any selected limits consistently in the Builder and API.
+
+### Required round-trip behaviour
+
+The implementation must satisfy:
+
+`parse(serialize(configuration)) === normalize(configuration)`
+
+The comparison must preserve source order, source type, mode, layout, theme, search query and tags. Share URLs and iframe URLs must restore the same configuration in a fresh browser without relying on the creator's localStorage.
+
+
 
 Preserve existing URL compatibility.
 
@@ -722,6 +823,8 @@ A shared feed should not depend on the creator's localStorage.
 ### Completion criteria
 
 Feed configurations can be shared and reconstructed reliably across browsers and devices.
+
+The URL contract in Section 7.1 is implemented and covered by round-trip tests for single X sources, multiple X sources, single RSS/Atom sources, multiple RSS/Atom sources and mixed source lists. Tests must also cover legacy URL formats, mode restoration, Grid/List, theme overrides, search, repeated tags, delimiter characters inside RSS URLs and invalid configuration versions.
 
 ---
 
@@ -1171,7 +1274,7 @@ All of this should be achieved without sacrificing the simplicity, lightweight a
 ---
 
 **Document status:** Implementation blueprint
-**Current stage:** Ready for Phase 1 — Foundation and Existing-Code Audit
+**Current stage:** URL configuration contract defined on `docs/url-config-contract`; Phase 1 — Foundation and Existing-Code Audit remains next.
 **Release status:** Not yet started
 **Source repository:** https://github.com/MikkyPrestige/echo-grid
 
