@@ -7,7 +7,7 @@
 **Audit date:** 2 January 2027  
 **Production URL:** https://echo-grid.pages.dev/  
 **Hosting:** Cloudflare Pages  
-**Status:** Repository inspection complete. Cloudflare dashboard verification and live production smoke tests remain outstanding. Phase 1 is not yet complete.
+**Status:** Phase 1 complete. Repository/source inspection, Cloudflare Pages dashboard configuration and the agreed owner-run production smoke checks are recorded below. Known product defects and checks outside the Phase 1 smoke-test scope remain explicitly identified; no application code was changed.
 
 ---
 
@@ -19,7 +19,7 @@ The codebase is intentionally minimal and has no application framework, package 
 
 The repository inspection confirms that the main improvement-plan findings are grounded in the current source. In particular, the current application does not yet implement the newly documented version-1 URL contract. Existing paths and query parameters are still the only URL formats implemented in code.
 
-**No application code was changed during this audit.** This document records the source-level baseline and the remaining checks needed to close Phase 1.
+**No application code was changed during this audit.** This document records the source-level baseline, owner-verified production results and the known issues handed to later implementation phases.
 
 ---
 
@@ -89,31 +89,29 @@ The README already uses this URL. The improvement plan still contained the obsol
 
 ### 3.2 Runtime environment
 
-The username-based request path reads `env.RSSHUB_BASE`. The function expects it to be configured and validates that it is an HTTP(S) base URL with a root path and without credentials, query parameters or a fragment.
-
-The function then constructs the RSSHub username route:
+The username-based request path reads `env.RSSHUB_BASE`. The function expects an HTTP(S) base URL with a root path and without credentials, query parameters or a fragment. It constructs the RSSHub username route:
 
 ```text
 <RSSHUB_BASE>/twitter/user/<username>
 ```
 
-The repository does not contain the live value of `RSSHUB_BASE`, and the Cloudflare dashboard was not accessible for this audit. Therefore, the following remain **unverified**:
+The owner-provided Cloudflare Pages settings show the following Production variable:
 
-- Whether `RSSHUB_BASE` is currently configured in the Production environment.
-- Whether the configured value is the intended, currently working RSSHub instance.
-- Whether the variable is also configured in Preview, if Preview deployments are expected to support username feeds.
-- Whether the Pages production branch, build command and output directory still match the README.
-- Whether the latest `main` deployment completed successfully.
+```text
+RSSHUB_BASE=https://rss-hub-orcin-one.vercel.app
+```
 
-The README includes an RSSHub Vercel URL as an example. That is documentation evidence of the intended upstream shape, not proof of the current configured runtime value or the present hosting status of RSSHub.
+The variable is configured as `plain_text`, which is appropriate for a non-secret service base URL. The live `/api/rss?username=openai` request returned a real OpenAI post, confirming that the deployed Pages Function, configured RSSHub endpoint and response path worked together at the time of the test.
+
+The dashboard excerpt does not make clear whether this variable is also configured for Preview deployments. Preview behavior therefore remains unverified. The exact latest deployment timestamp was also not included in the supplied dashboard details.
+
+The complete dashboard configuration and owner verification are recorded in Section 12.
 
 ### 3.3 Deployment verification limitation
 
-The public production URL could not be reached from the audit environment: the web viewer reported the URL as inaccessible, and the container could not resolve its hostname. This is an audit-environment limitation and **does not establish that the production site is down**.
+The production hostname could not be resolved from the audit environment, so independent automated checks from that environment were unavailable. This was an environment limitation, not evidence of an outage.
 
-Production behavior must be checked from a normal browser or network before it can be marked verified.
-
----
+The owner subsequently confirmed that `https://echo-grid.pages.dev/` opens and works normally in a regular browser. The username API, invalid-username response, custom RSS endpoint, two-source Community feed and iframe rendering were also tested by the owner. Their observed results are recorded in Section 13.
 
 ## 4. Existing routes and URL behavior
 
@@ -259,18 +257,18 @@ This asks shared caches to use a 600-second freshness lifetime and permits stale
 
 ## 7. External services, dependencies and analytics
 
-| Service / capability | Evidence in repository | Audit status |
+| Service / capability | Evidence | Audit status |
 |---|---|---|
-| Cloudflare Pages | README deployment instructions and Pages Function structure | Repository-confirmed; dashboard unverified |
-| Cloudflare Pages Functions | `functions/api/rss.js` | Source-confirmed |
-| RSSHub | Runtime `RSSHUB_BASE` and documented request flow | Source-confirmed dependency; live endpoint unverified |
-| Simple Analytics | Script tag in `public/index.html` | Source-confirmed |
-| Browser localStorage | Tag persistence in `public/script.js` | Source-confirmed |
-| External X content | Retrieved through RSSHub, not directly through the X API | README and API route confirm intended flow |
+| Cloudflare Pages | Dashboard settings supplied by owner; production homepage opens | Owner-verified |
+| Cloudflare Pages Functions | `functions/api/rss.js`; live username and custom RSS API responses | Source- and runtime-verified |
+| RSSHub | Production `RSSHUB_BASE` shown in dashboard; valid OpenAI username request returned a post | Runtime-verified for tested account |
+| Simple Analytics | Script tag in `public/index.html` | Source-confirmed; analytics delivery not separately tested |
+| Browser localStorage | Tag persistence in `public/script.js` | Source-confirmed; persistence behavior not separately tested |
+| External X content | Retrieved through RSSHub, not directly through the X API | Runtime-verified for tested OpenAI and NASA feeds |
 
 There are no application package dependencies recorded because the project has no package manifest. The current app relies on browser-native APIs and the external analytics script.
 
----
+The Echo Grid application is hosted on Cloudflare Pages. Its RSSHub upstream remains hosted at the configured Vercel URL. The application migration therefore removed Vercel from Echo Grid's own hosting path, but not from the complete feed-delivery chain.
 
 ## 8. Documentation findings
 
@@ -290,46 +288,47 @@ These documentation items are recorded for the relevant implementation and relea
 
 ---
 
-## 9. Regression baseline
+## 9. Regression baseline and production smoke tests
 
-This is a source-level baseline, not a claim that the production application has passed runtime tests.
+This section combines the source-level baseline with the manual production checks completed by the repository owner. These were browser-observed tests, not automated tests. The project still has no checked-in automated test suite or CI workflow.
 
-| Area | Current expected behavior from source | Runtime verification |
+| Area | Observed result | Status |
 |---|---|---|
-| Root route | Shows “No feed configured” error | Not run |
-| X username route | Parses one username and requests RSSHub | Not run |
-| Single custom RSS | Reads `?feed=` | Not run |
-| Multiple custom RSS | Reads comma-separated `?feeds=` | Not run |
-| My Feed | Filters posts to the first source | Not run |
-| Community | Shows posts from all configured sources | Not run |
-| Search | Filters loaded post text in memory | Not run |
-| Keyword tags | Adds/removes tags and persists them locally | Not run |
-| URL synchronization | Writes legacy source/mode/tag parameters | Not run |
-| Pagination | Displays five posts per page | Not run |
-| Relative timestamps | Formats publication dates for display | Not run |
-| Activity indicator | Shows recent activity within 24 hours for the first source | Not run |
-| Theme | Follows system light/dark preference | Not run |
-| iframe embedding | Uses a URL that loads the app in an iframe | Not run |
-| API invalid username | Returns HTTP 400 for a username outside the accepted pattern | Not run |
-| API missing URL/username | Returns HTTP 400 | Not run |
-| Upstream failure | Currently returns `[]` with HTTP 200 | Not run |
-| Atom feed | Not supported by the current parser | Not run |
+| Production homepage | Owner confirms `https://echo-grid.pages.dev/` opens and works normally | Pass |
+| X username API | `/api/rss?username=openai` returned a populated JSON array with an OpenAI post | Pass |
+| Invalid X username | `/api/rss?username=invalid%21` returned `{"error":"Invalid username"}` | Response body pass; HTTP status not supplied by owner |
+| Custom BBC RSS API | Returned a non-empty JSON array | Fetch pass; parsing/normalization fail |
+| My Feed | Showed only the first configured source (OpenAI) | Pass |
+| Community | Showed NASA on the first page and both NASA and OpenAI by the final page | Pass for tested two-source configuration |
+| Pagination | Community showed three pages; owner checked the final page | Pass for tested feed |
+| Iframe embedding | Local HTML test page rendered the OpenAI feed inside an iframe | Render pass; independent inner scrolling not explicitly checked |
+| Root route's exact empty-state message | Not specifically checked | Not tested |
+| Search, tags and localStorage persistence | Not part of the production smoke checks | Not tested |
+| URL synchronization and legacy-link round-trip | Not part of the production smoke checks | Not tested |
+| Relative timestamps and activity indicator | Some timestamps were visible; indicator behavior not explicitly tested | Partial / not tested |
+| Theme switching and responsive breakpoints | Not explicitly tested | Not tested |
+| Missing-parameter and upstream-failure API responses | Not tested | Not tested |
+| Atom feed support | Not supported by the current parser | Known limitation |
+| Browser console and Network panel | Owner did not provide console/network inspection | Not tested |
 
-### Required production smoke tests
+### Repeatable manual regression procedure
 
-Run these from a normal network/browser where the production hostname resolves:
+The following checks can be repeated after implementation changes:
 
-1. Open `https://echo-grid.pages.dev/` and confirm the current root state.
-2. Open a known working username route, `https://echo-grid.pages.dev/<username>`.
-3. Request `https://echo-grid.pages.dev/api/rss?username=<known-username>` and inspect status, response type and returned data.
-4. Request `https://echo-grid.pages.dev/api/rss?username=invalid%21` and confirm the invalid-username response is HTTP 400.
-5. Request `https://echo-grid.pages.dev/api/rss?url=<URL-encoded-known-public-RSS-feed>` and inspect whether valid RSS entries are normalized.
-6. Embed a known working username route in a test HTML page and confirm that it renders inside an iframe.
-7. Inspect the browser console and Network panel for failed assets, failed API requests or runtime errors.
+1. Open `https://echo-grid.pages.dev/` and confirm that the production page loads.
+2. Open a known working username route, such as `https://echo-grid.pages.dev/OpenAI`.
+3. Request `https://echo-grid.pages.dev/api/rss?username=openai` and confirm a JSON array containing posts.
+4. Request `https://echo-grid.pages.dev/api/rss?username=invalid%21` and confirm the invalid-username JSON error. Inspect the HTTP status in the browser Network panel if the exact status matters.
+5. Request `https://echo-grid.pages.dev/api/rss?url=https%3A%2F%2Ffeeds.bbci.co.uk%2Fnews%2Fworld%2Frss.xml` and inspect the returned entries. A non-empty array alone is not a parsing pass; titles, text, URLs, IDs and source metadata must be normalized correctly.
+6. Open a configuration with two sources. Confirm My Feed shows only the first source and Community contains posts from both sources across pagination.
+7. Embed a known working username route in a separate HTML page and confirm it renders inside an iframe.
+8. For implementation releases, additionally inspect console/network errors and re-run unaffected search, tags, pagination, theme and responsive behavior.
 
-Record the date, URL, observed status and result for each check. Do not mark a test as passed based solely on the source code.
+### Phase 1 regression conclusion
 
----
+The core owner-agreed smoke checks for homepage reachability, username retrieval, invalid-username rejection body, two-source feed selection/aggregation and iframe rendering have been performed. Custom RSS retrieval also works at the transport level, but its response exposes a parser defect. That defect is recorded for the planned RSS/Atom compatibility phase rather than being misreported as a pass.
+
+The checks not performed are explicitly listed above; this audit does not imply that all application features have been exhaustively regression-tested.
 
 ## 10. Phase 1 decisions and constraints
 
@@ -341,48 +340,39 @@ Record the date, URL, observed status and result for each check. Do not mark a t
 6. Treat the documented version-1 URL contract as not yet implemented.
 7. Do not add a database, user authentication, paid service or frontend framework.
 8. Treat the Cloudflare Function as the security boundary for custom feed URLs.
-9. Do not claim production health or correct dashboard configuration until they have been checked directly.
+9. Treat dashboard configuration and production behavior as verified only to the extent recorded in Sections 12 and 13; do not generalize the owner-run checks into a claim that every feature has been exhaustively tested.
 
 ---
 
-## 11. Outstanding checks before Phase 1 can be closed
+## 11. Phase 1 closure
 
-| Check | What must be verified | Status |
+| Check | Result | Evidence |
 |---|---|---|
-| Cloudflare Pages project | Project is the expected Pages project and connected to this repository | Pending dashboard check |
-| Production branch | Production branch is `main` | Pending dashboard check |
-| Build configuration | Framework None, root directory, `exit 0`, output `public` | Pending dashboard check |
-| Pages Functions | Root-level `functions/` is included in deployment | Pending production check |
-| `RSSHUB_BASE` | Correct value exists in Production environment | Pending dashboard check |
-| Preview environment | Determine whether Preview should have `RSSHUB_BASE` | Pending decision/check |
-| Latest deployment | Latest `main` merge deployed successfully | Pending dashboard check |
-| Root route | Production page loads | Pending live smoke test |
-| Username feed | Production API reaches the configured RSSHub instance | Pending live smoke test |
-| Custom RSS feed | Production API returns parsed content for a known public feed | Pending live smoke test |
-| Iframe | Production page can be embedded externally | Pending live smoke test |
-| Browser health | No blocking console/network errors in tested scenarios | Pending live smoke test |
+| Repository structure and source baseline | Complete | Sections 2–8 |
+| Cloudflare Pages project and connected repository | Confirmed | Owner-provided dashboard settings in Section 12 |
+| Production branch and build settings | Confirmed | `main`, `exit 0`, `public`, repository root |
+| `RSSHUB_BASE` configured | Confirmed in supplied settings | Live OpenAI username API also returned data |
+| Production homepage reachable | Pass | Owner-confirmed browser test |
+| Username API retrieval | Pass | Owner-provided OpenAI JSON response |
+| Invalid username rejection | Pass for response body | Exact HTTP status not supplied |
+| Two-source My Feed / Community behavior | Pass | OpenAI-only My Feed; Community contains NASA and OpenAI across pages |
+| Iframe rendering | Pass | Owner-provided local HTML iframe test |
+| Custom RSS retrieval | Pass at fetch level | BBC endpoint returned entries |
+| Custom RSS content normalization | Fail / known defect | BBC response contains malformed titles, empty text and incorrect metadata |
+| Browser console and Network inspection | Not performed | Retain as a future regression check |
+| Automated regression suite | Not present | No test runner or CI currently exists |
 
-### Phase 1 exit criteria
+### Phase 1 exit decision
 
-Phase 1 may be marked complete when:
+**Phase 1 is complete.** The purpose of this phase was to establish the repository baseline, verify the deployment configuration with the owner, run representative production smoke checks and record defects before feature implementation. Those activities are complete.
 
-- The repository and implementation baseline is documented.
-- Cloudflare Pages settings and required environment variables are verified.
-- The current production deployment is reachable.
-- The core legacy routes and API paths pass the production smoke tests.
-- The main regression cases have a repeatable test procedure.
-- Known implementation gaps are recorded and assigned to the appropriate later phases.
+Completion does not mean every existing feature is defect-free. In particular, the BBC custom RSS normalization failure, incomplete entity decoding in X post text, backend security hardening, error transparency and lack of automated tests remain known work items for their designated phases.
 
-**Current result:** Source inspection and documentation audit are complete. Dashboard and production verification remain open. No application code has been modified.
-
-
----
+No application code was changed during Phase 1.
 
 ## 12. Cloudflare Pages dashboard verification
 
 **Verification source:** Project settings copied by the repository owner from the Cloudflare Pages dashboard on 2 January 2027.
-
-The owner-confirmed dashboard values are:
 
 | Setting | Dashboard value | Result |
 |---|---|---|
@@ -397,7 +387,8 @@ The owner-confirmed dashboard values are:
 | Build cache | Disabled | Confirmed |
 | Build system | Version 3 | Confirmed |
 | Deploy hooks | None defined | Confirmed |
-| Runtime variable | `RSSHUB_BASE` = `https://rss-hub-orcin-one.vercel.app` | Present in copied settings |
+| Runtime variable | `RSSHUB_BASE` = `https://rss-hub-orcin-one.vercel.app` | Present in supplied settings |
+| Variable type | `plain_text` | Confirmed |
 | Pages Functions placement | Off | Confirmed |
 | Compatibility date | Blank | Confirmed |
 | Compatibility flags | Blank | Confirmed |
@@ -406,79 +397,78 @@ The owner-confirmed dashboard values are:
 
 ### Interpretation
 
-The production branch, build command, output directory and repository-root layout match the README and the source-level audit. The Pages project is configured to deploy from `main` automatically.
+The production branch, build command, output directory and repository-root layout match the repository's deployment instructions. The Pages project is configured to deploy automatically from `main`.
 
-The configured upstream endpoint is on a `vercel.app` hostname. Echo Grid's frontend/API hosting is Cloudflare Pages, while its RSSHub dependency remains at a Vercel-hosted endpoint. The migration therefore removed Vercel from Echo Grid's own hosting path, but not from the complete feed-delivery chain.
+The configured upstream endpoint is on a `vercel.app` hostname. Echo Grid's frontend and Pages Function are hosted on Cloudflare Pages, while its RSSHub dependency remains at a Vercel-hosted endpoint. The migration therefore removed Vercel from Echo Grid's own hosting path, but not from the complete feed-delivery chain.
 
 The variable is shown as `plain_text`. That is appropriate for a service base URL. Authentication tokens, if used by RSSHub, belong in the RSSHub deployment's secret configuration and must not be placed in the Echo Grid repository or exposed as a public frontend variable.
 
-The copied settings do not clearly identify whether the listed variable is scoped to Production only or is also configured for Preview deployments. The current Production value is recorded as present in the project settings shown; Preview behavior is still unverified.
+The copied settings do not clearly identify whether `RSSHUB_BASE` is scoped to Production only or also configured for Preview deployments. Preview behavior remains unverified. The exact latest deployment timestamp was not included in the copied dashboard details.
 
-### Production checks still outstanding
+### Runtime confirmation
 
-Attempts to open the production homepage, the invalid-username API validation URL and the configured RSSHub endpoint from the audit environment were blocked as inaccessible. These failures do not prove that any of the services are down.
+The owner confirmed that the production homepage opens and works normally. The live username API returned a populated OpenAI response, confirming that the Pages Function and configured RSSHub upstream were operational for the tested request. The custom BBC RSS endpoint also returned feed entries, although its content normalization failed. Multi-source aggregation and iframe rendering were separately checked by the owner.
 
-The following still require a normal browser/network test:
-
-- Current production deployment status and latest deployment timestamp.
-- Homepage and a known-good username route load successfully.
-- API returns expected data for a known-good username.
-- API returns HTTP 400 for an invalid username.
-- A known public custom RSS feed is fetched and parsed successfully.
-- Iframe embedding works.
-- Browser console and Network panel show no blocking runtime errors.
-
-**Dashboard verification result:** Complete based on the owner-provided settings.  
-**Production runtime verification result:** Pending.
-
-
----
+**Dashboard verification result:** Complete based on owner-provided settings.  
+**Representative production smoke checks:** Complete; detailed evidence and limitations are in Section 13.
 
 ## 13. Owner-verified production smoke-test results
 
 **Verification date:** 2 January 2027  
-**Verification method:** Repository owner opened the production URLs in a normal browser and supplied the returned content/results.
+**Verification method:** The repository owner opened the production URLs and test page in a normal browser and supplied the returned content/results.
 
-| Test | Observed result | Status |
+### 13.1 Username API responses
+
+| Test | Observed response | Result |
 |---|---|---|
-| Production homepage | Owner confirms https://echo-grid.pages.dev/ opens and works normally | Pass |
-| Valid X username API | `/api/rss?username=openai` returned a JSON array containing an OpenAI post | Pass |
-| Invalid X username API | `/api/rss?username=invalid%21` returned `{"error":"Invalid username"}`; owner did not provide the HTTP status code | Response behavior pass; status code not independently confirmed |
-| Custom BBC RSS API | Returned a populated JSON array of BBC posts | Fetch pass; normalization fail |
-| Multiple-source My Feed | OpenAI-only post shown when My Feed selected | Pass |
-| Multiple-source Community | NASA posts shown on first page; owner shared only first page, so OpenAI's presence elsewhere in the merged feed is not yet confirmed | Partial |
-| iframe embedding | Local HTML test page loaded Echo Grid and rendered the OpenAI feed inside an iframe | Render pass; independent iframe scrolling not explicitly confirmed |
+| Valid username: `/api/rss?username=openai` | JSON array containing an OpenAI post with ID `2135455971493441626`, author `@OpenAI`, an X status URL and a valid ISO timestamp | Pass — confirms the live Pages Function, configured RSSHUB_BASE, RSSHub upstream, parser and JSON response work together for this account. |
+| Invalid username: `/api/rss?username=invalid%21` | `{"error":"Invalid username"}` | Pass — expected validation response body. The owner did not supply the HTTP status code, so this audit does not independently claim that the browser-observed status was HTTP 400. The source branch is expected to return 400. |
 
-### Production defects exposed by the custom RSS test
+The OpenAI response's `text` field contained the literal entity `&nbsp;` (for example, `research job&nbsp;involving inference`). This shows that the current entity decoder does not cover this common entity. Record this for the feed-parser improvement phase.
 
-The BBC feed request returned entries, but the normalized data contains clear parsing defects:
+### 13.2 Custom BBC RSS response — retrieval succeeds, normalization fails
 
-- Titles retain RSS CDATA wrappers.
-- Article descriptions/text are empty.
-- HTML entities such as `&amp;` remain encoded in IDs and URLs.
-- IDs include query-string tracking parameters rather than a stable article identifier.
-- The author handle is incorrectly inferred as `@news`.
-- The platform is hardcoded as `x` for BBC entries.
-- The channel image is used as an avatar, not distinguished from an author identity.
-- Article images are not extracted in the sample response.
+**Feed tested:** BBC World News RSS — `https://feeds.bbci.co.uk/news/world/rss.xml`  
+**Endpoint:** `/api/rss?url=<URL-encoded-BBC-feed>`
 
-These findings confirm that custom RSS retrieval works, but the current parser does not correctly normalize this real-world feed. Track this under the planned RSS/Atom compatibility and source-normalization phase; do not treat the custom RSS test as a full pass.
+The production endpoint returned a non-empty JSON array containing BBC entries. This confirms that the custom URL path can reach the public feed and return a response.
 
-### Multiple-source follow-up still required
+**Functional parsing result: Fail.** The supplied entries are not normalized correctly for display:
 
-The Community first page showed NASA posts, which are newer than the OpenAI post shown in My Feed. This is consistent with chronological aggregation, but it does not prove that OpenAI posts are included in the merged result. Verify a later Community page or search within Community for an identifiable OpenAI post before marking multi-source aggregation fully passed.
+| Observed output | Defect | Likely parser issue to validate against raw XML |
+|---|---|---|
+| `title` contains literal `<![CDATA[...]]>` | CDATA wrapper appears in the displayed title | Extracted XML content is not unwrapped |
+| `text` is empty | Feed text/content is missing | Parser only reads `description`; a field such as `content:encoded` may need support, or the feed may omit description |
+| URLs and IDs contain `&amp;` and query parameters | XML entities remain encoded and tracking parameters contaminate IDs | Link is not entity-decoded before use; ID is derived from URL without separating its query |
+| `authorHandle` is `@news` | Generic publisher path is presented as an X account handle | Author handle is inferred from a fixed URL path segment for every source |
+| `platform` is `x` | BBC entries are incorrectly classified as X posts | Platform value is hardcoded |
+| `avatarUrl` is the channel image | Feed/source icon is treated as an author avatar | Normalized model does not distinguish source identity from author identity |
+| `imageUrl` is null | No item image was extracted in the sample | Image extraction only checks an HTML image in `description` |
 
-### Corrected Phase 1 status
+These output defects are directly observable. The suspected parser causes are grounded in the inspected implementation, but should be validated against the exact BBC XML before code changes.
 
-Repository inspection, Cloudflare Pages dashboard configuration, homepage reachability, valid username API response, invalid username validation response, and iframe rendering have been owner-verified. Custom RSS retrieval works but exposes parser defects. Multiple-source Community aggregation is only partially verified.
+**Phase assignment:** Record these defects for the planned RSS and Atom compatibility/source-normalization phase. Do not fix them out of sequence during Phase 1.
 
-**Phase 1 remains open** until the Community feed inclusion is confirmed and the remaining core regression procedure is documented. The audit does not claim that browser console/network inspection or independent iframe scrolling has been completed.
+**Custom RSS result:** Endpoint retrieval passes; content normalization fails. This is a known product defect, not a production outage.
 
+### 13.3 Multiple-source feed behavior
 
-### Community aggregation follow-up — passed
+The owner tested a two-source configuration using OpenAI and NASA.
 
-The owner checked the final page (page 3 of 3) of the Community feed and confirmed that it contains posts from both NASA and OpenAI. This closes the outstanding question about whether the Community view includes both configured sources across its paginated result set.
+- **My Feed:** Displayed OpenAI posts only, consistent with the first configured source.
+- **Community, first page:** Displayed NASA posts.
+- **Community, final page (page 3 of 3):** Displayed NASA posts and an OpenAI post.
 
-**Result:** Multi-source Community aggregation confirmed for the tested OpenAI + NASA configuration. The first page showed NASA; the final page included both NASA and OpenAI. The owner also confirmed that My Feed showed only the first configured source (OpenAI).
+**Result:** Multi-source Community aggregation passes for this tested configuration across pagination. The first page and final page evidence together confirm that both configured sources appear in Community. This does not prove every arbitrary source-count, duplicate-handling or pagination edge case.
 
-**Limit:** This is a successful owner-observed functional test for this two-source configuration. It is not a comprehensive automated test of arbitrary source counts, duplicate handling, or all pagination edge cases.
+### 13.4 iframe embedding
+
+The owner created and opened a local HTML page containing an iframe pointed at the OpenAI feed route. Echo Grid loaded inside the iframe and rendered the OpenAI post.
+
+**Result:** iframe rendering passes. Independent iframe scrolling and broader cross-browser behavior were not explicitly tested.
+
+### 13.5 Overall production result and limitations
+
+The owner-confirmed homepage, username API response, invalid-username error body, two-source aggregation and iframe rendering establish that the representative production paths work. The custom RSS endpoint retrieves data but exposes serious normalization defects. The remaining untested application areas are listed in Section 9; they must not be represented as tested or passing.
+
+**Phase 1 result:** Complete. Source inspection, owner-provided dashboard verification and the agreed representative smoke tests are recorded. No application code was changed.
