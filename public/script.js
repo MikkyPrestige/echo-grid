@@ -156,7 +156,7 @@
         let raw = String(rawValue || "").trim();
         // Grid editors may apply more than one URL-encoding layer. Decode only
         // until the typed-source separator is recovered, with a strict bound.
-        for (let attempt = 0; attempt < 5 && !raw.includes(":"); attempt++) {
+        for (let attempt = 0; attempt < 10 && !raw.includes(":"); attempt++) {
           try {
             const decoded = decodeURIComponent(raw);
             if (decoded === raw) break;
